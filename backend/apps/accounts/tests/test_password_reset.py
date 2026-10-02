@@ -49,6 +49,20 @@ def test_unknown_email_gets_the_same_answer_and_no_mail(api_client, user):
     assert mail.outbox == []
 
 
+def test_mail_failure_does_not_reveal_the_account(api_client, user, monkeypatch, caplog):
+    unknown = request_reset(api_client, "nobody@example.com")
+
+    def broken_send(self, fail_silently=False):
+        raise ConnectionRefusedError("SMTP server is down")
+
+    monkeypatch.setattr("django.core.mail.EmailMultiAlternatives.send", broken_send)
+    known = request_reset(api_client, user.email)
+
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    assert "could not be sent" in caplog.text
+
+
 def test_disabled_account_gets_no_mail(api_client, user):
     user.is_active = False
     user.save()

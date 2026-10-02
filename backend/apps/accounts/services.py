@@ -200,7 +200,12 @@ def request_password_reset(email: str) -> None:
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[user.email],
     )
-    message.send()
+    try:
+        message.send()
+    except Exception:
+        # Answer exactly as for unknown emails: a 500 here would reveal that the
+        # account exists. Operators see the failure in the logs.
+        logger.exception("Password reset email could not be sent (user %s)", user.pk)
 
 
 def _user_from_uid(uid: str):
