@@ -6,6 +6,7 @@ All configuration comes from environment variables (12-factor); `backend/.env`
 is read for local development only and never overrides real env vars.
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -118,23 +119,71 @@ WS_ALLOWED_ORIGINS = env.list("WS_ALLOWED_ORIGINS", default=[])
 # ---------------------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"
 
+# Sign in with email or username (also used by the Django admin login form).
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.EmailOrUsernameModelBackend"]
+
+# Argon2id first (Django's recommendation); the others still verify old hashes.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# Access tokens are short-lived JWTs; refresh tokens rotate on every use and
+# are stored hashed (apps/accounts). The signing key must differ from
+# DJANGO_SECRET_KEY so either can be rotated independently.
+JWT_SIGNING_KEY = env("JWT_SIGNING_KEY")
+JWT_ALGORITHM = "HS256"
+JWT_ISSUER = "hangster"
+JWT_ACCESS_TOKEN_LIFETIME = timedelta(
+    seconds=env.int("JWT_ACCESS_TOKEN_LIFETIME_SECONDS", default=15 * 60)
+)
+JWT_REFRESH_TOKEN_LIFETIME = timedelta(days=env.int("JWT_REFRESH_TOKEN_LIFETIME_DAYS", default=30))
+
+# Password reset links point at the web app and expire after one hour.
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000").rstrip("/")
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
+# ---------------------------------------------------------------------------
+# Email (Django 6.1 MAILERS). Development prints readable emails to the
+# console; production sends via SMTP (prod.py); tests use the locmem outbox.
+# ---------------------------------------------------------------------------
+MAILERS = {
+    "default": {"BACKEND": "apps.core.mail.ReadableConsoleEmailBackend"},
+}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Hangster <no-reply@hangster.local>")
 
 # ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.authentication.JWTAuthentication"],
     # Secure by default: public endpoints must opt in with AllowAny.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "EXCEPTION_HANDLER": "apps.core.api.exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": env("THROTTLE_AUTH_LOGIN", default="10/min"),
+        "auth_register": env("THROTTLE_AUTH_REGISTER", default="20/hour"),
+        "auth_refresh": env("THROTTLE_AUTH_REFRESH", default="60/min"),
+        "password_reset": env("THROTTLE_PASSWORD_RESET", default="5/hour"),
+    },
+    # Number of trusted reverse proxies in front of Django (for client IPs).
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=None),
 }
 
 # ---------------------------------------------------------------------------

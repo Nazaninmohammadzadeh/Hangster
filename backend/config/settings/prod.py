@@ -24,3 +24,23 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = "DENY"
+
+# Public web app URL used in emails (password reset links).
+FRONTEND_URL = env("FRONTEND_URL").rstrip("/")
+
+# Transactional email via SMTP. These credentials come from the email provider
+# chosen at deployment time and live only in the platform's secret manager.
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": env("EMAIL_HOST"),
+            "port": env.int("EMAIL_PORT", default=587),
+            "username": env("EMAIL_HOST_USER"),
+            "password": env("EMAIL_HOST_PASSWORD"),
+            "use_tls": env.bool("EMAIL_USE_TLS", default=True),
+            "timeout": 10,
+        },
+    },
+}

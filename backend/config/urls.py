@@ -1,7 +1,14 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from apps.accounts.urls import auth_urlpatterns, profile_urlpatterns
+from apps.core.api import api_not_found
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("apps.core.urls")),
+    path("api/auth/", include(auth_urlpatterns)),
+    path("api/profiles/", include(profile_urlpatterns)),
+    # Must stay last: unknown API paths get a JSON 404 instead of an HTML page.
+    re_path(r"^api/", api_not_found),
 ]
