@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     # Hangster
     "apps.core",
     "apps.accounts",
+    "apps.quizzes",
 ]
 
 MIDDLEWARE = [
