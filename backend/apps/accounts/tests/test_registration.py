@@ -29,6 +29,7 @@ def test_register_creates_account_profile_and_session(api_client):
     assert body["user"]["display_name"] == "Ali K"
     assert body["user"]["avatar"]["key"] in AVATARS_BY_KEY
     assert body["tokens"]["token_type"] == "Bearer"
+    assert body["tokens"]["access_expires_in"] == 15 * 60
     assert body["tokens"]["access"] and body["tokens"]["refresh"]
     assert "password" not in body["user"]
 

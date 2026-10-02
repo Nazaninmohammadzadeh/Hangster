@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -54,12 +55,18 @@ class MeSerializer(serializers.ModelSerializer):
 class SessionTokensSerializer(serializers.Serializer):
     access = serializers.CharField()
     access_expires_at = serializers.DateTimeField()
+    # Seconds of validity: lets clients schedule refreshes with their own clock,
+    # unaffected by device clock skew (standard OAuth `expires_in`).
+    access_expires_in = serializers.SerializerMethodField()
     refresh = serializers.CharField()
     refresh_expires_at = serializers.DateTimeField()
     token_type = serializers.SerializerMethodField()
 
     def get_token_type(self, _tokens) -> str:
         return "Bearer"
+
+    def get_access_expires_in(self, _tokens) -> int:
+        return int(settings.JWT_ACCESS_TOKEN_LIFETIME.total_seconds())
 
 
 # ---------------------------------------------------------------------------
