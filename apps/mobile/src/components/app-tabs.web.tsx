@@ -47,7 +47,7 @@ function TabButton({ label, isFocused, ...props }: TabTriggerSlotProps & { label
     <Pressable
       {...props}
       accessibilityRole="tab"
-      accessibilityState={{ selected: isFocused }}
+      aria-selected={isFocused}
       style={styles.tabButton}>
       <View style={[styles.pill, isFocused && { backgroundColor: theme.backgroundSelected }]}>
         <ThemedText type="smallBold" themeColor={isFocused ? 'text' : 'textSecondary'}>

@@ -1,4 +1,9 @@
 {
+  "common": {
+    "close": "Close",
+    "retry": "Try again",
+    "loading": "Loading…"
+  },
   "tabs": {
     "home": "Home",
     "discover": "Discover",
@@ -8,6 +13,7 @@
   },
   "home": {
     "greeting": "Hey there 👋",
+    "greetingNamed": "Hey, {{name}} 👋",
     "headline": "What do you want to play?",
     "comingSoon": "Create Game and Join Game arrive with live rooms. For now, this build verifies the foundation."
   },
@@ -24,10 +30,106 @@
     "games": {
       "title": "Games",
       "description": "Your live rooms, recent games and history will appear here."
+    }
+  },
+  "form": {
+    "show": "Show",
+    "hide": "Hide",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
+  },
+  "auth": {
+    "signIn": {
+      "title": "Sign in",
+      "subtitle": "Welcome back! Your XP and quizzes are waiting.",
+      "identifier": "Email or username",
+      "password": "Password",
+      "submit": "Sign in",
+      "forgot": "Forgot password?",
+      "noAccount": "New to Hangster?",
+      "createAccount": "Create an account"
     },
-    "profile": {
-      "title": "Profile",
-      "description": "Sign in to keep your XP, achievements and friends."
+    "signUp": {
+      "title": "Create account",
+      "subtitle": "Keep your games, XP and friends in one place. Joining a friend's game never needs an account.",
+      "email": "Email",
+      "username": "Username",
+      "usernameHint": "3–20 letters, numbers or underscores. Friends find you by it.",
+      "displayName": "Display name (optional)",
+      "displayNameHint": "What other players see. Defaults to your username.",
+      "password": "Password",
+      "passwordHint": "At least 8 characters.",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in"
+    },
+    "forgot": {
+      "title": "Reset password",
+      "subtitle": "Enter your account email and we'll send you a link to choose a new password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sent": "If an account uses {{email}}, a reset link is on its way. It expires in 60 minutes.",
+      "back": "Back to sign in"
+    }
+  },
+  "profile": {
+    "guest": {
+      "title": "You're playing as a guest",
+      "description": "Create an account to keep your XP, achievements and friends. Joining games never requires one.",
+      "signUp": "Create account",
+      "signIn": "I already have an account"
+    },
+    "memberSince": "Member since {{date}}",
+    "edit": "Edit profile",
+    "signOut": "Sign out",
+    "editTitle": "Edit profile",
+    "displayName": "Display name",
+    "avatar": "Avatar",
+    "save": "Save changes",
+    "avatarsFailed": "Couldn't load avatars."
+  },
+  "avatars": {
+    "fox": "Fox",
+    "panda": "Panda",
+    "octopus": "Octopus",
+    "frog": "Frog",
+    "unicorn": "Unicorn",
+    "cat": "Cat",
+    "dog": "Dog",
+    "owl": "Owl",
+    "penguin": "Penguin",
+    "tiger": "Tiger",
+    "alien": "Alien",
+    "robot": "Robot"
+  },
+  "errors": {
+    "network": "Can't reach Hangster. Check your connection and try again.",
+    "throttled": "Too many attempts. Try again in {{seconds}} seconds.",
+    "unexpected": "Something went wrong. Please try again.",
+    "fields": {
+      "email": {
+        "invalid": "Enter a valid email address."
+      }
+    },
+    "codes": {
+      "required": "This field is required.",
+      "blank": "This field is required.",
+      "invalid": "Enter a valid value.",
+      "max_length": "This is too long.",
+      "invalid_credentials": "Incorrect email/username or password.",
+      "email_taken": "An account with this email already exists.",
+      "username_taken": "This username is taken.",
+      "invalid_username": "Use 3–20 letters, numbers or underscores.",
+      "username_reserved": "This username is reserved.",
+      "password_too_short": "Use at least 8 characters.",
+      "password_too_common": "This password is too common.",
+      "password_entirely_numeric": "Use letters too, not only numbers.",
+      "password_too_similar": "Too similar to your username or email.",
+      "display_name_blank": "Display name can't be empty.",
+      "display_name_too_long": "Use at most 30 characters.",
+      "invalid_avatar": "Choose one of the available avatars.",
+      "user_inactive": "This account is disabled.",
+      "not_authenticated": "Please sign in again."
     }
   },
   "status": {

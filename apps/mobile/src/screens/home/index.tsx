@@ -7,9 +7,11 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { SHOW_DIAGNOSTICS } from '@/config/env';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuthStore } from '@/lib/auth/auth-store';
 
 export function Home() {
   const { t } = useTranslation();
+  const user = useAuthStore((state) => state.user);
 
   return (
     <ThemedView style={styles.container}>
@@ -17,7 +19,7 @@ export function Home() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.hero}>
             <ThemedText type="defaultBold" themeColor="textSecondary">
-              {t('home.greeting')}
+              {user ? t('home.greetingNamed', { name: user.display_name }) : t('home.greeting')}
             </ThemedText>
             <ThemedText type="display" accessibilityRole="header">
               {t('home.headline')}
