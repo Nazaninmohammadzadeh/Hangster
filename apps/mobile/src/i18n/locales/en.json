@@ -1,0 +1,61 @@
+{
+  "tabs": {
+    "home": "Home",
+    "discover": "Discover",
+    "create": "Create",
+    "games": "Games",
+    "profile": "Profile"
+  },
+  "home": {
+    "greeting": "Hey there 👋",
+    "headline": "What do you want to play?",
+    "comingSoon": "Create Game and Join Game arrive with live rooms. For now, this build verifies the foundation."
+  },
+  "placeholder": {
+    "badge": "Coming soon",
+    "discover": {
+      "title": "Discover",
+      "description": "Trending quizzes, party games and categories will live here."
+    },
+    "create": {
+      "title": "Create",
+      "description": "Build your own quiz for friends, couples or game night."
+    },
+    "games": {
+      "title": "Games",
+      "description": "Your live rooms, recent games and history will appear here."
+    },
+    "profile": {
+      "title": "Profile",
+      "description": "Sign in to keep your XP, achievements and friends."
+    }
+  },
+  "status": {
+    "title": "System status",
+    "subtitle": "Developer diagnostics",
+    "backendUrl": "Backend",
+    "checking": "Checking…",
+    "retry": "Check again",
+    "allOk": "All systems operational",
+    "degraded": "Some services are down",
+    "unreachable": "Can't reach the backend",
+    "unreachableHint": "Make sure the backend is running, your phone and computer are on the same Wi-Fi, and the firewall allows port 8000.",
+    "rows": {
+      "api": "API (HTTP)",
+      "database": "Database",
+      "redis": "Redis",
+      "channelLayer": "Channel layer",
+      "websocket": "WebSocket",
+      "clockOffset": "Clock offset"
+    },
+    "state": {
+      "ok": "OK",
+      "error": "Error",
+      "unknown": "Unknown",
+      "pending": "Checking"
+    },
+    "latency": "{{ms}} ms",
+    "offset": "{{sign}}{{ms}} ms",
+    "notAvailable": "—"
+  }
+}
