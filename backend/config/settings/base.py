@@ -84,6 +84,11 @@ DATABASES = {"default": env.db("DATABASE_URL")}
 # Persistent connections are unsafe under ASGI without pooling; keep 0 until
 # psycopg connection pooling is introduced (see docs/decisions.md).
 DATABASES["default"]["CONN_MAX_AGE"] = 0
+# Fail fast when PostgreSQL is unreachable instead of waiting for the OS TCP
+# timeout (~21 s on Windows), which would tie up request/health-check threads.
+DATABASES["default"].setdefault("OPTIONS", {})["connect_timeout"] = env.int(
+    "DB_CONNECT_TIMEOUT", default=5
+)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
