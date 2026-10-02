@@ -1,0 +1,36 @@
+# ---------------------------------------------------------------------------
+# Hangster monorepo — root ignore rules.
+# Each app may add its own .gitignore for tool-specific output.
+# ---------------------------------------------------------------------------
+
+# Secrets / local environment (only *.example files are committed)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
