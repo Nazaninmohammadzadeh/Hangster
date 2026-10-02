@@ -43,24 +43,25 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 1, 2026-10-02)
+## Current results (Phase 2, 2026-10-03)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
-| Backend pytest                | 103 passed (registration, login, sessions/rotation/reuse, profile, password reset, throttling, admin, health, WebSocket, Redis resilience, error envelope) |
+| Backend pytest                | 186 passed (Phase 1: 103) — new: mode registry consistency, publish validation for every mode and rule, visibility matrix (draft/archived/private/unlisted/inactive category, author vs. others), discover sections, search/filters/orderings/pagination, invalid filters, search rate limit, query-count guards (discover 5, list 2, detail 1), seed catalog validity/idempotence/rollback, admin actions, Django 404/403 error envelope |
 | Backend Ruff lint / format    | clean / clean                |
 | Backend migrations check      | no missing migrations        |
 | Backend `check --deploy` (prod settings) | 1 warning: W021 HSTS preload (intentional until the domain is final) |
-| Mobile Jest                   | 74 passed (13 suites: session, API client, error messages, validation, screens, components) |
+| Mobile Jest                   | 93 passed (19 suites; Phase 1: 74) — new: catalog API paths, retry policy, Home shelves/empty/error, Discover search (debounced), filters, clear, pagination, category screen, quiz page (solo, party, not found) |
 | Mobile ESLint / Prettier / tsc / expo-doctor | clean / clean / clean / 21 of 21 checks |
-| Mobile `expo export -p android` | bundle built (Hermes)      |
-| Web ESLint / Prettier / tsc   | clean                        |
+| Mobile `expo export -p android` | bundle built (Hermes, 3.1 MB) |
+| Web ESLint / tsc              | clean (no web changes in Phase 2) |
 | Web Playwright (incl. `next build`) | 20 passed (10 × desktop + mobile Chromium) |
 
-Also verified by hand against the running stack: register → profile → edit → sign out →
-sign in (wrong/right password, username case, email) in the Expo web preview; a real password
-reset (email in the backend console → web page → old password rejected, new accepted, old
-session revoked); Redis and PostgreSQL outages with recovery and no backend restart.
+Also verified by hand against the running stack (seeded catalog) in the Expo web preview, light
+and dark: Home shelves and category tiles, search bar → Discover with the keyboard focused,
+debounced search (one request per finished word), mode filter → empty state → *Clear filters*,
+category deep link, quiz pages for a solo and a party game, the not-found page for an unknown
+slug and its *Browse quizzes* button. Live API: 404/400 envelopes, `trending` empty with no plays.
 
 ## Device and network matrix
 
