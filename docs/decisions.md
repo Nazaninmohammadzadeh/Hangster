@@ -114,6 +114,11 @@ permissiveness never reaches production settings.
 browser calls Django directly (CORS in dev). The authenticated-web strategy (HTTP-only cookies
 via same-origin routing/BFF vs. direct calls) is decided in Phase 1 with its own ADR.
 
+**Update (Phase 1).** No web screen needs a signed-in user yet (the reset page is token-based),
+so web sessions are deferred to the host screen. Intended design: a same-origin
+backend-for-frontend route that keeps the refresh token in an HttpOnly, Secure, SameSite=Lax
+cookie and gives the browser only short-lived access tokens.
+
 ## ADR-0011 — Keep the `@swc/core` native cache inside the project
 
 **Context.** next-intl's config plugin loads `@swc/core` 1.16, which unpacks its native addon
@@ -147,3 +152,64 @@ connections with `CLIENT KILL` and prove both the old failure and the recovery.
 
 **Consequences.** A Redis restart/failover no longer requires restarting Django. A command that
 failed mid-flight may be retried; game events are designed to be idempotent on clients (`seq`).
+
+## ADR-0014 — Own JWT access tokens + rotating, hashed refresh tokens (no simplejwt)
+
+**Context (Phase 1).** djangorestframework-simplejwt's latest release (5.5.1, Jul 2025) declares
+Django ≤ 5.2 and its CI stops at Django 6.0; it also has no refresh-token *reuse detection*. The
+same token primitives are needed later for WebSocket authentication and guest player tokens.
+
+**Decision.** PyJWT 2.15 for short-lived HS256 access tokens (15 min, dedicated
+`JWT_SIGNING_KEY`, required claims, algorithm pinned, `none` rejected). Refresh tokens are
+opaque random strings stored only as SHA-256 hashes, rotated on every use, grouped in families
+(one per sign-in); presenting a rotated token revokes the family. Logout revokes the family;
+password reset revokes all families.
+
+**Consequences.** ~200 lines we own, covered by 19 session tests (rotation, reuse, expiry,
+tampering, `alg=none`, disabled users). Clients must refresh single-flight. Revisit simplejwt
+(or allauth headless) if social login needs it.
+
+## ADR-0015 — One API error envelope with stable codes; clients own the wording
+
+**Decision.** All DRF errors return `{"error": {"code", "message", "fields"?, "retry_after"?}}`
+(apps/core/api.py). Validation errors keep Django/DRF codes per field (e.g.
+`password_too_common`); single form-level errors surface as their own code. Mobile and web map
+codes to translated text and fall back to the English message for unknown codes.
+
+**Consequences.** i18n-ready errors; adding a language never touches the backend.
+
+## ADR-0016 — Argon2id password hashing
+
+**Decision.** `Argon2PasswordHasher` first in `PASSWORD_HASHERS` (Django's recommendation),
+PBKDF2/scrypt kept to verify any older hashes. Tests use MD5 only for speed.
+
+## ADR-0017 — Password reset via an emailed link to the web app
+
+**Context.** Deep links add complexity the master plan defers; reset links must work on any
+device and email client.
+
+**Decision.** `POST /api/auth/password-reset/` always answers 202; the email links to
+`<FRONTEND_URL>/reset-password?uid&token` (Django's token generator: single use, 1 hour).
+Development uses a readable console mailer so links are copyable (Django's console backend
+prints quoted-printable). Production SMTP credentials come from env vars at deployment time.
+
+## ADR-0018 — Preset emoji avatars served by the API
+
+**Decision.** Twelve preset avatars (`key`, `emoji`, `color`) defined once in the backend and
+listed at `/api/profiles/avatars/`; profiles store the key. No uploads in Phase 1 (object storage
+comes later); guests will pick from the same set when joining games.
+
+## ADR-0019 — Usernames: 3–20 `[A-Za-z0-9_]`, case-insensitive unique, reserved list
+
+**Decision.** Usernames are friend-findable handles; `Lower(username)` and `Lower(email)` unique
+constraints (email constraint ignores blanks), reserved names (admin, hangster, support, …),
+display names 1–30 characters after whitespace normalisation. Username changes are out of scope
+for Phase 1.
+
+## ADR-0020 — ARIA props instead of `accessibilityState`
+
+**Context.** React Native Web 0.21 ignores `accessibilityState`, so selected avatars and busy
+buttons were not announced in the web preview; React Native 0.71+ supports ARIA props natively.
+
+**Decision.** Use `aria-checked`, `aria-selected`, `aria-disabled`, `aria-busy` (and
+`accessibilityRole`/`accessibilityLabel`, which both platforms map) in shared components.

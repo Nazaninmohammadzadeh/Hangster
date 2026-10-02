@@ -175,9 +175,153 @@ changed (`ipconfig` → Wi-Fi → IPv4).
 | Overall | ACCEPTED — core gate PASS (infra, backend, web on localhost, mobile on a physical phone over Wi-Fi). Product owner chose to proceed to Phase 1; NOT RUN items are carried into the Phase 1 regression list |
 | Open issues | MT-MOBILE-005 blocked on Expo account login. Bugs found and fixed during the gate: WebSocket crash after Redis restart (a1a08a3); DB connect timeout added |
 
+---
+
+## Phase 1 — Auth + Profile
+
+Run on the physical Android phone (Expo Go is fine for these flows; secure storage is included in Expo Go). Backend runs in the Terminal panel tab **backend (django)**, Metro in **expo (mobile)**.
+
+### MT-AUTH-001 — Create an account on the phone
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed out (Profile tab shows *You're playing as a guest*) |
+| Steps | 1. Profile → **Create account** 2. Enter email, username (e.g. `naz_test`), optional display name, password (8+ chars) 3. Tap **Create account** |
+| Expected result | Modal closes; Profile shows avatar, display name, `@username`, email, *Member since October 2026*; Home says *Hey, &lt;name&gt; 👋* |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-002 — Form validation
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Create account screen open |
+| Steps | 1. Tap **Create account** with empty fields 2. Username `a b`, password `short` 3. Use the email from MT-AUTH-001 with a new username and a good password 4. New email, password `password123` |
+| Expected result | 1. *This field is required.* under email, username, password 2. *Use 3–20 letters…* and *Use at least 8 characters.* 3. *An account with this email already exists.* 4. *This password is too common.* — no account is created in steps 1–4 |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-003 — Sign out
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in |
+| Steps | Profile → **Sign out** |
+| Expected result | Guest card appears immediately; backend terminal logs `POST /api/auth/logout/ 204` |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-004 — Sign in (username, email, wrong password)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed out; account from MT-AUTH-001 |
+| Steps | 1. Profile → **I already have an account** 2. Correct username, wrong password → **Sign in** 3. Username in different letter case + correct password 4. Sign out, then sign in with the email |
+| Expected result | 2. Banner *Incorrect email/username or password.* 3. and 4. Signed in, back on the screen you came from |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-005 — Session survives an app restart
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in |
+| Steps | 1. Close Expo Go completely (swipe it away from recent apps) 2. Reopen it and open the project |
+| Expected result | Still signed in without seeing the sign-in screen; profile and Home greeting show your name |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-006 — Silent refresh after the access token expires
+
+| Field | Value |
+| --- | --- |
+| Preconditions | In `backend/.env` set `JWT_ACCESS_TOKEN_LIFETIME_SECONDS=60`, restart the backend (Ctrl+C, then `uv run python manage.py runserver 0.0.0.0:8000`) |
+| Steps | 1. Sign in 2. Wait 2 minutes 3. Profile → **Edit profile** → pick another avatar → **Save changes** |
+| Expected result | Save works with no sign-in prompt; backend log shows `POST /api/auth/refresh/ 200` before `PATCH /api/profiles/me/ 200` |
+| Actual result | |
+| Pass/Fail | |
+| Notes | Afterwards set the value back to 900 (or remove the line) and restart the backend |
+
+### MT-AUTH-007 — Edit profile
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in |
+| Steps | 1. **Edit profile** → display name `  Night   Owl  ` + another avatar → **Save changes** 2. Edit again with an empty name |
+| Expected result | 1. Profile shows *Night Owl* with the new avatar; Home greeting updated 2. *Display name can't be empty.*; nothing saved |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-008 — Password reset end to end
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Account from MT-AUTH-001; signed out on the phone |
+| Steps | 1. Sign in screen → **Forgot password?** → your email → **Send reset link** 2. In the backend terminal copy the link `http://localhost:3000/reset-password?uid=…&token=…` (one line) 3. Open it in the PC browser, enter a new password twice → **Save new password** 4. On the phone sign in with the OLD password, then the NEW one 5. Open the same link again and submit |
+| Expected result | 1. Confirmation *If an account uses … a reset link is on its way* 3. *Your password has been changed.* 4. Old password rejected, new one works 5. *This reset link is invalid or has expired.* |
+| Actual result | |
+| Pass/Fail | |
+| Notes | Development prints emails to the backend console; real email sending needs an email provider (production) |
+
+### MT-AUTH-009 — Login rate limit
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed out |
+| Steps | Submit a wrong password 11 times within one minute |
+| Expected result | From the 11th try: *Too many attempts. Try again in N seconds.*; after waiting, signing in works |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-010 — Offline behaviour
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in |
+| Steps | 1. Turn on airplane mode 2. **Edit profile** → **Save changes** 3. Close and reopen the app while still offline 4. Turn airplane mode off, save again |
+| Expected result | 2. Banner *Can't reach Hangster. Check your connection and try again.* 3. Still signed in (cached profile), no crash 4. Save succeeds |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### MT-AUTH-011 — Admin: users, profiles, sessions (replaces MT-INFRA-006)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | `uv run python manage.py createsuperuser` in a terminal in `backend/` |
+| Steps | 1. http://localhost:8000/admin/ → log in (email or username) 2. **Users**: find the phone account, open it (profile inline) 3. **Refresh tokens**: select the phone's active session → action *Revoke selected sessions* 4. On the phone close and reopen the app |
+| Expected result | 2. Display name and avatar visible 4. The phone is signed out (guest card) because its session was revoked |
+| Actual result | |
+| Pass/Fail | |
+| Notes |  |
+
+### Carried over from Phase 0 (regression)
+
+| ID | Test | Pass/Fail |
+| --- | --- | --- |
+| MT-WEB-002 | Web from the phone browser over Wi-Fi (`http://<PC-IP>:3000`) | |
+| MT-MOBILE-003 | Backend outage → *Check again* → recovery; app backgrounded 30 s | |
+| MT-MOBILE-004 | Tabs, dark mode, TalkBack reads status rows and buttons | |
+| MT-MOBILE-005 | EAS development build — **needs your Expo account login** (see Phase 1 report) | BLOCKED |
+
+## Phase 1 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date | |
+| Overall | PENDING |
+| Open issues | |
+
 ## Planned test IDs (later phases)
 
-MT-LOGIN-001 Login · MT-GAME-001 Create room · MT-GAME-002 Join room · MT-GAME-003 Three-player
+MT-GAME-001 Create room · MT-GAME-002 Join room · MT-GAME-003 Three-player
 quiz · MT-GAME-004 Wrong answer · MT-GAME-005 Timeout · MT-GAME-006 Reconnect · MT-GAME-007 Host
 leaves · MT-GAME-008 Game finishes · MT-TOO-001 This or That · MT-WOR-001 Would You Rather ·
 MT-MOST-001 Most Likely To · MT-WKM-001 Who Knows Me Better · MT-COUPLE-001 Couple Match ·

@@ -43,19 +43,24 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 0, 2026-10-02)
+## Current results (Phase 1, 2026-10-02)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
-| Backend pytest                | 22 passed (incl. Redis connection-drop regression tests) |
+| Backend pytest                | 102 passed (registration, login, sessions/rotation/reuse, profile, password reset, throttling, admin, health, WebSocket, Redis resilience, error envelope) |
 | Backend Ruff lint / format    | clean / clean                |
+| Backend migrations check      | no missing migrations        |
 | Backend `check --deploy` (prod settings) | 1 warning: W021 HSTS preload (intentional until the domain is final) |
-| Mobile Jest                   | 32 passed (6 suites)         |
+| Mobile Jest                   | 74 passed (13 suites: session, API client, error messages, validation, screens, components) |
 | Mobile ESLint / Prettier / tsc / expo-doctor | clean / clean / clean / 21 of 21 checks |
 | Mobile `expo export -p android` | bundle built (Hermes)      |
 | Web ESLint / Prettier / tsc   | clean                        |
-| Web `next build`              | success (static `/`)         |
-| Web Playwright                | 10 passed (5 × desktop + mobile) |
+| Web Playwright (incl. `next build`) | 20 passed (10 × desktop + mobile Chromium) |
+
+Also verified by hand against the running stack: register → profile → edit → sign out →
+sign in (wrong/right password, username case, email) in the Expo web preview; a real password
+reset (email in the backend console → web page → old password rejected, new accepted, old
+session revoked); Redis and PostgreSQL outages with recovery and no backend restart.
 
 ## Device and network matrix
 

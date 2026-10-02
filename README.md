@@ -3,7 +3,7 @@
 A worldwide social quiz and party-game platform: quiz night, party games, friend quizzes and
 couple games in one place. Create a room, share a 6-digit code, play together.
 
-> **Status: Phase 0 — project foundation (awaiting manual test gate).**
+> **Status: Phase 1 — auth + profile (awaiting manual test gate).** Phase 0 (foundation) passed.
 > The product specification is [`docs/master-plan.md`](docs/master-plan.md); phases are
 > completed one at a time and each ends at a manual test gate
 > ([`docs/manual-test-checklist.md`](docs/manual-test-checklist.md)).
@@ -19,6 +19,7 @@ couple games in one place. Create a room, share a 6-digit code, play together.
 | Tooling        | Python 3.13 via uv, Node 22 + npm, pytest, Ruff, Jest + RNTL, Playwright, ESLint  |
 
 Why these versions and alternatives considered: [`docs/decisions.md`](docs/decisions.md).
+API reference: [`docs/api.md`](docs/api.md).
 
 ## Repository layout
 
@@ -29,7 +30,7 @@ apps/
 backend/           Django project
   config/          settings (base/dev/test/prod), urls, asgi, websocket routing
   apps/core/       health checks, server clock, realtime protocol helpers
-  apps/accounts/   custom User model (UUID primary key)
+  apps/accounts/   users, profiles, sessions (rotating refresh tokens), auth API, password reset
 docs/              architecture, protocol, game engine, testing, decisions, master plan
 docker-compose.yml PostgreSQL + Redis for local development
 ```
@@ -50,7 +51,7 @@ docker compose up -d
 
 # 2. Backend
 cd backend
-copy .env.example .env                 # then set DJANGO_SECRET_KEY to a long random string
+copy .env.example .env                 # then set DJANGO_SECRET_KEY and JWT_SIGNING_KEY to long random strings
 uv sync
 uv run python manage.py migrate
 uv run python manage.py runserver 0.0.0.0:8000

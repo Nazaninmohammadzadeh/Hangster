@@ -1,7 +1,7 @@
 # Architecture
 
-Status: **Phase 0** (foundation). Sections marked *planned* describe intent from the master plan
-and are implemented in the phase noted.
+Status: **Phase 1** (auth + profile) on top of the Phase 0 foundation. Sections marked *planned*
+describe intent from the master plan and are implemented in the phase noted.
 
 ## System overview
 
@@ -38,8 +38,8 @@ application, split internally into Django apps with clear responsibilities. No m
 | `config/settings/`    | `base` (shared) → `dev`, `test`, `prod`; all values from env vars | 0     |
 | `config/asgi.py`      | `ProtocolTypeRouter`: HTTP → Django, WebSocket → Channels with `OriginValidator` | 0 |
 | `config/routing.py`   | aggregates every app's `websocket_urlpatterns`; unknown paths close with 4404 | 0 |
-| `apps/core`           | health checks, server clock helpers, realtime envelope helpers    | 0     |
-| `apps/accounts`       | custom `User` (UUID PK); auth endpoints, profiles                 | 0 / 1 |
+| `apps/core`           | health checks, clock, realtime envelope, API error envelope, throttle base, dev mailer | 0–1 |
+| `apps/accounts`       | `User` (UUID PK), `Profile`, sessions (`RefreshToken`), auth + profile API, password reset | 0–1 |
 | `apps/quizzes`        | categories, quizzes, questions, options, discovery *(planned)*    | 2     |
 | `apps/games`          | sessions, rooms, players, answers, engine, modes *(planned)*      | 3–10  |
 | `apps/social`         | friendships, favorites, achievements, XP *(planned)*              | 11    |
@@ -56,6 +56,9 @@ consumers never contain business rules; query helpers only where querysets get c
 - `manage.py` defaults to `config.settings.dev`; `asgi.py`/`wsgi.py` default to
   `config.settings.prod`, which fails fast when required values are missing.
 - DRF is secure by default (`IsAuthenticated`); public endpoints opt in with `AllowAny`.
+- Every DRF error uses one envelope with stable codes (`apps/core/api.py`, [api.md](api.md)).
+- Email uses Django 6.1 `MAILERS`: readable console output in development, SMTP from env vars
+  in production, the locmem outbox in tests.
 - `CONN_MAX_AGE = 0` under ASGI until psycopg connection pooling is introduced.
 - All timestamps are stored in UTC (`USE_TZ = True`, `TIME_ZONE = "UTC"`).
 
@@ -79,6 +82,24 @@ shape when any fails. Error details are only exposed when `DEBUG` is on. Both re
 - Message format and close codes: [`realtime-protocol.md`](realtime-protocol.md).
 - Daphne ≥ 4.2.2 enforces 1 MiB message/frame limits by default (CVE-2026-44545 fix).
 
+## Authentication and sessions (Phase 1)
+
+| Concern | Decision |
+| --- | --- |
+| Identity | `accounts.User` (UUID) + `Profile` (display name, preset avatar). Sign in with email or username, case-insensitive. |
+| Passwords | Argon2id; Django validators (≥ 8 chars, not common, not numeric-only, not similar to username/email). |
+| Access token | 15-minute HS256 JWT (PyJWT) with its own `JWT_SIGNING_KEY`; verified statelessly on each request; will authenticate WebSockets in Phase 4. |
+| Refresh token | Opaque, 30 days sliding, single use; SHA-256 hash stored in `RefreshToken`; rotation on every refresh; reuse of a rotated token revokes the whole session family. |
+| Logout / reset | Logout revokes the session; a password reset revokes every session of the account. |
+| Rate limits | Per client IP: login 10/min, register 20/h, refresh 60/min, password reset 5/h (env-tunable). |
+| Mobile storage | Refresh token + cached profile in `expo-secure-store` (Keystore/Keychain); access token in memory only. |
+| Mobile refresh | Single-flight (one refresh shared by concurrent 401s), scheduled with `access_expires_in` on the device clock; a rejected refresh signs out, a network failure keeps the session. |
+| Guests | The app is fully usable signed out; joining games will never require an account (Phase 4 guest tokens). |
+| Password reset | Emailed one-time link (1 hour) to the web page `/reset-password`; no deep links needed. |
+| Web sessions | *Planned* with the host screen: same-origin backend-for-frontend with an HttpOnly refresh cookie (ADR-0010). |
+
+Full endpoint reference: [api.md](api.md).
+
 ## Mobile (`apps/mobile/`)
 
 - Expo SDK 57, Expo Router with routes only in `src/app`; tabs in `src/app/(tabs)` rendered by
@@ -92,7 +113,8 @@ shape when any fails. Error details are only exposed when `DEBUG` is on. Both re
 - i18n: i18next + expo-localization; English only, all strings in `src/i18n/locales`.
 - Variants via `APP_VARIANT` (`app.config.ts`): development / preview / production with
   distinct application ids; cleartext HTTP only in development and preview.
-- Secure storage (expo-secure-store) for tokens arrives with auth in Phase 1.
+- Session layer in `src/lib/auth/` (secure store, Zustand auth state, single-flight refresh);
+  auth screens are modal routes (`sign-in`, `sign-up`, `forgot-password`, `edit-profile`).
 
 ## Web (`apps/web/`)
 
@@ -101,6 +123,7 @@ shape when any fails. Error details are only exposed when `DEBUG` is on. Both re
 - next-intl for strings (`messages/en.json`), locale `en` until more languages are added.
 - Browser → Django directly (CORS allowed for localhost and private LAN ranges in development).
   The cookie / BFF strategy for authenticated web sessions is decided in Phase 1.
+- `/reset-password` completes password resets from the emailed link (Phase 1).
 - Planned: large-screen host mode (Phase 14), browser join page (Phase 4/13), SEO quiz pages
   (Phase 13).
 
