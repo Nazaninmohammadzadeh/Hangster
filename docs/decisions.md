@@ -216,3 +216,59 @@ buttons were not announced in the web preview; React Native 0.71+ supports ARIA 
 
 **Decision.** Use `aria-checked`, `aria-selected`, `aria-disabled`, `aria-busy` (and
 `accessibilityRole`/`accessibilityLabel`, which both platforms map) in shared components.
+
+## ADR-0021 — One game mode registry drives content rules (and later the engine)
+
+**Context (Phase 2).** Seven modes differ in question types, option counts, whether answers can
+be right or wrong, solo play and minimum players. Spreading these rules over serializers,
+validation, clients and the engine would let them drift apart.
+
+**Decision.** `apps/quizzes/modes.py` holds `GameMode`/`QuestionType` enums and an immutable
+`MODE_RULES` table. Publish validation, API serializers (`is_social`, `is_solo_playable`,
+`min_players`) and, from Phase 3, the engine read it. Opinion questions store
+`Option.is_correct = null`; scored questions need exactly one `True`. Who-knows-me and couple-match
+answers are decided at runtime, so their stored options have no correct answer.
+
+**Consequences.** Adding a mode = one enum value + one rules entry + its engine class; tests
+assert every mode has consistent rules and that a valid quiz of every mode publishes.
+
+## ADR-0022 — Seed catalog as JSON with stable UUID v5 ids and the normal publish gate
+
+**Context.** Phase 2 must feel real without fake data, and seed content will be re-loaded and
+edited many times; later game history will reference questions and options.
+
+**Decision.** Official quizzes live in `apps/quizzes/seed/*.json` (reviewed like code) and are
+loaded by `manage.py seed_catalog`: categories and quizzes matched by slug, questions and
+options by UUID v5 ids derived from slug + position, so re-seeding updates rows in place.
+Correct answers are written first in the file and shuffled with a seed derived from the quiz, so
+positions vary but stay stable. Every quiz passes `publish_quiz`; one invalid file aborts the
+whole load (one transaction). Official content has `is_official=True` and no author. Facts that
+go stale quickly (current champions, records, prices) are avoided.
+
+**Consequences.** Deterministic, reviewable content with no fixtures to hand-maintain. Editing
+a question's position changes its id (acceptable while no history references seed questions;
+revisit before Phase 3 stores answers if content is reordered).
+
+## ADR-0023 — Simple substring search first; PostgreSQL full-text later
+
+**Decision.** `GET /api/quizzes/?q=` requires every word (max 5) to appear in the title,
+description or category name (`icontains`). It is predictable, language-agnostic and fast enough
+for a catalog of hundreds of quizzes; search is rate limited (120/min per client).
+
+**Consequences.** No ranking by relevance and no typo tolerance yet. When user-generated content
+grows, move to PostgreSQL full-text search (`SearchVector` + GIN index) and `pg_trgm` for fuzzy
+matching, behind the same endpoint.
+
+## ADR-0024 — Engagement numbers are real or absent
+
+**Context.** Master plan: never fake functionality. A discovery feed with invented play counts
+or "trending" badges would mislead and later corrupt ranking.
+
+**Decision.** `play_count`/`like_count` start at 0 and only services that record real plays or
+likes change them. `trending` contains only quizzes with at least one play, so it stays empty
+until Phase 3 records plays; the mobile app hides empty shelves and shows no play count for a
+quiz nobody played. "Play" buttons that lead to features of later phases are shown disabled with
+an explanation instead of failing or pretending.
+
+**Consequences.** Home looks emptier at first (Featured, Play with friends, Categories, New)
+but every number on screen is true.

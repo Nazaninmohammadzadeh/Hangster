@@ -1,8 +1,8 @@
 # Game engine — design
 
-Status: **design only**. Implementation starts in Phase 3 (solo scoring) and Phase 4–5 (live
-rooms). This document turns master plan §5–12 and §52–54 into concrete rules so every mode
-shares one engine.
+Status: **design**, except the [game mode registry](#game-mode-registry), which exists since
+Phase 2. The engine itself starts in Phase 3 (solo scoring) and Phase 4–5 (live rooms). This
+document turns master plan §5–12 and §52–54 into concrete rules so every mode shares one engine.
 
 ## Principles
 
@@ -52,6 +52,26 @@ session `seq`. Invalid transitions raise and change nothing.
 - Host disconnect (initial rule, simplest reliable): the session keeps running; the host has a
   grace period (e.g. 60 s) to reconnect. If they do not return, the session ends cleanly with
   results so far. Host transfer can be added later.
+
+## Game mode registry
+
+Implemented in `backend/apps/quizzes/modes.py` (Phase 2). Every mode and question-type string
+comes from two enums, and each mode's content rules live in `MODE_RULES`:
+
+| Mode | Question types (options) | Answers | Solo | Min players | Default time / points |
+| --- | --- | --- | --- | --- | --- |
+| `classic_quiz` | `multiple_choice` (2–4), `true_false` (2) | exactly one correct | yes | 1 | 20 s / 1000 |
+| `true_false` | `true_false` (2) | exactly one correct | yes | 1 | 15 s / 1000 |
+| `this_or_that` | `this_or_that` (2) | opinion (no correct option) | no | 2 | 10 s / 0 |
+| `would_you_rather` | `would_you_rather` (2) | opinion | no | 2 | 15 s / 0 |
+| `most_likely_to` | `most_likely_to` (0 — players are the options at runtime) | opinion | no | 3 | 15 s / 0 |
+| `who_knows_me` | `multiple_choice` (2–4) | the target player's answer, chosen at runtime | no | 2 | 20 s / 1000 |
+| `couple_match` | `multiple_choice` (2–4) | the partner's answer, chosen at runtime | no | 2 | 20 s / 0 |
+
+All modes: 3–50 questions, time limits 5–120 s, points ≤ 2000. `open_text` and
+`player_selection` question types are reserved; no mode accepts them yet. Publish validation
+(`apps/quizzes/validation.py`) enforces these rules for seed content and user quizzes alike;
+the engine's mode classes (below) will read the same registry.
 
 ## Mode interface
 

@@ -89,6 +89,79 @@ All are public (no access token needed) and rate limited per client IP.
 }
 ```
 
+## Catalog — categories, discovery, quizzes
+
+Public, read-only, no access token needed (`/api/categories/`, `/api/discover/` and the list
+ignore an `Authorization` header, so a stale token never breaks browsing). Questions and answers
+are **never** part of these responses; they reach clients only through gameplay (Phase 3+).
+
+| Method & path | Response |
+| --- | --- |
+| `GET categories/` | `[Category]` — active categories that have at least one listed quiz |
+| `GET discover/` | `{featured, party, trending, new: [QuizCard], categories: [Category]}` |
+| `GET quizzes/` | paginated `QuizCard`s (search, filters, ordering — below) |
+| `GET quizzes/<slug>/` | `QuizDetail` |
+
+**Visibility.** Listed = `published` + `public` + active category. `unlisted` quizzes open by
+their link (slug) but never appear in lists. `private`, `draft` and `archived` quizzes are visible
+to their author only (send the access token); everyone else gets `404 not_found`, so their
+existence is not revealed.
+
+**Discover sections** (up to 10 each): `featured` (newest first), `party` (social modes:
+this or that, would you rather, most likely to, who knows me, couple match), `trending` (only
+quizzes that were actually played — empty until people play), `new`.
+
+**`GET quizzes/` query parameters** (all optional; invalid values → 400 `validation_error`
+with the field in `fields`):
+
+| Param | Values |
+| --- | --- |
+| `q` | ≤ 100 chars; every word (max 5) must appear in the title, description or category name (case-insensitive) |
+| `category` | category slug |
+| `mode` | `classic_quiz`, `true_false`, `this_or_that`, `would_you_rather`, `most_likely_to`, `who_knows_me`, `couple_match` |
+| `language` | content language, e.g. `en` |
+| `ordering` | `trending` (default: plays, likes, newest, title), `popular` (likes, plays, newest, title), `new` (newest, title) |
+| `page`, `page_size` | page number (out of range → 404), page size 20 by default, max 50 |
+
+Paginated responses: `{"count": 15, "next": "<url>|null", "previous": "<url>|null", "results": […]}`.
+Search is rate limited per client: `THROTTLE_CATALOG_SEARCH`, default 120/min.
+
+`Category`:
+
+```json
+{ "slug": "geography", "name": "Geography", "emoji": "🌍", "color": "#0EA5E9",
+  "description": "Countries, capitals and the world map.", "quiz_count": 1 }
+```
+
+`QuizCard` (`author` is null for official Hangster content; `cover` falls back to the category's
+emoji and color; counters are real — a new quiz has `play_count: 0`):
+
+```json
+{
+  "id": "6aa1b963-…", "slug": "world-capitals", "title": "World Capitals",
+  "game_mode": "classic_quiz", "language": "en",
+  "category": { "slug": "geography", "name": "Geography", "emoji": "🌍", "color": "#0EA5E9" },
+  "cover": { "emoji": "🗺️", "color": "#0EA5E9", "image_url": "" },
+  "question_count": 10, "play_count": 0, "is_official": true, "author": null
+}
+```
+
+`QuizDetail` = `QuizCard` plus:
+
+```json
+{
+  "description": "From Ottawa to Canberra: …", "like_count": 0,
+  "estimated_duration_seconds": 200,
+  "is_social": false, "is_solo_playable": true, "min_players": 1,
+  "status": "published", "visibility": "public", "is_owner": false,
+  "published_at": "2026-10-02T20:41:07.512345Z"
+}
+```
+
+`estimated_duration_seconds` is the sum of the question time limits; `is_social`,
+`is_solo_playable` and `min_players` come from the game mode registry
+([game-engine.md](game-engine.md#game-mode-registry)).
+
 ## Token lifecycle
 
 ```

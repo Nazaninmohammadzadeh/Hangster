@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Phase 1** (auth + profile) on top of the Phase 0 foundation. Sections marked *planned*
+Status: **Phase 2** (quiz catalog + discovery) on top of Phases 0–1. Sections marked *planned*
 describe intent from the master plan and are implemented in the phase noted.
 
 ## System overview
@@ -40,7 +40,7 @@ application, split internally into Django apps with clear responsibilities. No m
 | `config/routing.py`   | aggregates every app's `websocket_urlpatterns`; unknown paths close with 4404 | 0 |
 | `apps/core`           | health checks, clock, realtime envelope, API error envelope, throttle base, dev mailer | 0–1 |
 | `apps/accounts`       | `User` (UUID PK), `Profile`, sessions (`RefreshToken`), auth + profile API, password reset | 0–1 |
-| `apps/quizzes`        | categories, quizzes, questions, options, discovery *(planned)*    | 2     |
+| `apps/quizzes`        | game mode registry, categories, quizzes, questions, options, publish validation, discovery API, seed catalog | 2 |
 | `apps/games`          | sessions, rooms, players, answers, engine, modes *(planned)*      | 3–10  |
 | `apps/social`         | friendships, favorites, achievements, XP *(planned)*              | 11    |
 | `apps/reports`        | reports and moderation *(planned)*                                | 15    |
@@ -101,6 +101,18 @@ shape when any fails. Error details are only exposed when `DEBUG` is on. Both re
 
 Full endpoint reference: [api.md](api.md).
 
+## Quiz catalog and discovery (Phase 2)
+
+| Concern | Decision |
+| --- | --- |
+| Game modes | `apps/quizzes/modes.py` is the single registry (`GameMode`, `QuestionType`, `MODE_RULES`): allowed question types, option counts, scored vs. opinion answers, solo/social, minimum players, timing defaults. Validation, serializers and (later) the engine read it; nothing hardcodes mode rules. |
+| Content model | `Category` → `Quiz` (UUID, shareable `slug`, `author` null for official content, `visibility`, `status`, emoji/color cover) → `Question` (type, text, time limit 5–120 s, points ≤ 2000, `config` JSON for mode extras) → `Option` (`is_correct` True/False for scored questions, null for opinions). |
+| Publishing | `services.publish_quiz` runs `validation.validate_quiz` (title, 3–50 questions, types allowed by the mode, option counts, exactly one correct option when scored, none when opinion, time limits, points) and is the only way to publish — for seed content now and user quizzes in Phase 12. Problems have stable codes. |
+| Visibility | One place (`selectors.py`): listed = published + public + active category; unlisted by link only; private/draft/archived for the author only, 404 for everyone else. |
+| Discovery | `GET /api/discover/` returns every Home shelf in one request (fixed query count, no N+1). Ordering is deterministic (plays, likes, newest, title); `trending` only contains quizzes that were played. Search is `icontains` per word over title, description and category name — enough for a small catalog, replaced by PostgreSQL full-text/trigram search when the catalog grows (ADR-0023). |
+| Answers stay on the server | Catalog responses never contain questions or correct answers; gameplay endpoints (Phase 3+) reveal them only when the server decides. |
+| Seed content | `python manage.py seed_catalog` loads `apps/quizzes/seed/` (12 categories, 15 official quizzes covering all 7 modes) idempotently with stable UUID v5 ids; every quiz passes the same publish validation (ADR-0022). |
+
 ## Mobile (`apps/mobile/`)
 
 - Expo SDK 57, Expo Router with routes only in `src/app`; tabs in `src/app/(tabs)` rendered by
@@ -116,6 +128,10 @@ Full endpoint reference: [api.md](api.md).
   distinct application ids; cleartext HTTP only in development and preview.
 - Session layer in `src/lib/auth/` (secure store, Zustand auth state, single-flight refresh);
   auth screens are modal routes (`sign-in`, `sign-up`, `forgot-password`, `edit-profile`).
+- Catalog (Phase 2): `src/lib/api/catalog.ts` + query hooks in `src/hooks/use-catalog.ts`;
+  Home shows the discover shelves, the Discover tab searches (debounced) and filters by mode,
+  category and order with infinite scroll; `quiz/[slug]` and `category/[slug]` are stack screens
+  pushed above the tabs. Queries retry once on network/server errors, never on 4xx.
 
 ## Web (`apps/web/`)
 

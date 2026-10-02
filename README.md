@@ -54,6 +54,7 @@ cd backend
 copy .env.example .env                 # then set DJANGO_SECRET_KEY and JWT_SIGNING_KEY to long random strings
 uv sync
 uv run python manage.py migrate
+uv run python manage.py seed_catalog   # official categories + quizzes (safe to re-run)
 uv run python manage.py runserver 0.0.0.0:8000
 
 # 3. Web (new terminal)

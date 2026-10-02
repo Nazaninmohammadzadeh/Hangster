@@ -319,6 +319,117 @@ Run on the physical Android phone (Expo Go is fine for these flows; secure stora
 | Overall | ACCEPTED — sign-up, sign-in, sign-out, silent refresh, profile edit and rate limiting verified on the phone; product owner chose to continue. NOT RUN / PARTIAL items are carried into the Phase 2 regression list |
 | Open issues | MT-MOBILE-005 blocked on the Expo account login. Found and fixed during the gate: reset email invisible (Mailpit added), reset response leaked account existence on mail failure, tests depended on local `.env` |
 
+---
+
+## Phase 2 — Quiz data + discovery
+
+Run on the physical Android phone in Expo Go. Backend in your own terminal
+(`uv run python manage.py runserver 0.0.0.0:8000` in `backend/`), Metro in the Terminal panel tab
+**expo (mobile)**. Metro was restarted for Phase 2: in Expo Go open the project again (scan the
+QR code or pick it from *Recently opened*).
+
+The catalog is already loaded on this PC. On a fresh database run, in `backend/`:
+`uv run python manage.py migrate` then `uv run python manage.py seed_catalog`.
+
+### MT-DISCOVER-001 — Home shows the real catalog
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Backend running, catalog seeded |
+| Steps | 1. Open the app on **Home** 2. Scroll down through the screen 3. Pull down to refresh |
+| Expected result | Shelves **Featured**, **Play with friends**, **Categories** (12 tiles with counts, e.g. *Party · 2 quizzes*) and **New**; cards show emoji cover, title and e.g. *Classic quiz · 10 questions*. No *Trending* shelf yet (nobody has played — numbers are never invented). System status still at the bottom. Refresh shows a spinner and keeps the content |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-DISCOVER-002 — Browse a category
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-DISCOVER-001 |
+| Steps | 1. Home → Categories → **Party** 2. Tap **Popular**, then **New** 3. Back (header arrow or Android back) |
+| Expected result | 1. Screen titled *Party* with 🎉, *Icebreakers and votes for game night.*, *2 quizzes*: Would You Rather: Party Edition and This or That: Travel 2. List reloads in that order, no errors 3. Back on Home where you left it |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-DISCOVER-003 — Open a quiz and "start" it
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-DISCOVER-001 |
+| Steps | 1. Home → Featured → **World Capitals** 2. Read the page, tap **Play solo** 3. Tap the **🌍 Geography** badge 4. Back twice, open **Most Likely To: Friends Edition** |
+| Expected result | 1. Cover, *Classic quiz* and *🌍 Geography* badges, title, *By Hangster*, description, stats *10 Questions · ~3 min Duration · Solo or group Players* 2. The button is disabled and the note says *Solo play arrives in the next update.* (playing is Phase 3 — nothing pretends to start) 3. Geography category screen 4. *12 Questions*, *3+ players*, disabled **Play with friends** with *Live games with friends are coming soon…* |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | Master plan step "start quiz": in Phase 2 only the honest entry point exists; Phase 3 makes it play |
+
+### MT-DISCOVER-004 — Search
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-DISCOVER-001 |
+| Steps | 1. Home → tap the **Search quizzes** bar 2. Type `capital` 3. Clear with ✕, type `group` 4. Clear with ✕, type `zzzz` → tap **Clear filters** |
+| Expected result | 1. Discover tab opens with the keyboard up 2. *1 quiz*: World Capitals 3. *2 quizzes*: Would You Rather: Party Edition and This or That: Food Fight (the word is only in their descriptions) 4. *No quizzes match your search.*; Clear filters empties the box and shows all *15 quizzes* |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | Results update shortly after you stop typing (debounced), not on every letter |
+
+### MT-DISCOVER-005 — Filters and order
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Discover tab, empty search |
+| Steps | 1. Mode **This or that** 2. Additionally category **🍕 Food** 3. Order **New** 4. Mode **All** and category **All** 5. Scroll to the end of the list |
+| Expected result | 1. *2 quizzes* (This or That: Travel, This or That: Food Fight) 2. *1 quiz* (Food Fight) 3. Same result, selected chips highlighted 4. *15 quizzes* 5. No duplicates, nothing missing, no error |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-DISCOVER-006 — Backend down and recovery
+
+| Field | Value |
+| --- | --- |
+| Preconditions | App on Home |
+| Steps | 1. Stop the backend (Ctrl+C in its terminal) 2. Pull Home to refresh; open Discover and search `music`; open a quiz you have not opened before 3. Start the backend again 4. Tap **Try again** on each screen |
+| Expected result | 2. Already-loaded content stays; screens that need new data show *Can't reach Hangster. Check your connection and try again.* with **Try again**; no crash, no endless spinner 4. Content loads |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-DISCOVER-007 — Admin: hide and republish a quiz *(recommended)*
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A superuser (`uv run python manage.py createsuperuser` in `backend/`) |
+| Steps | 1. http://localhost:8000/admin/ → **Quizzes** → tick *World Capitals* → action **Archive (hide everywhere)** 2. On the phone pull Home to refresh, search `capital`, open the quiz from a still-open screen 3. Admin → open World Capitals → set *Status* to *Draft* → save → tick it → **Validate and publish** |
+| Expected result | 2. World Capitals is gone from Home and search; opening it shows *Quiz not found* 3. *Published World Capitals.* message; it is back in the app after a refresh |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | Validate-and-publish refuses invalid quizzes with the reason (e.g. *Add at least 3 questions.*) |
+
+### Carried over from Phases 0–1 (regression)
+
+| ID | Test | Pass/Fail |
+| --- | --- | --- |
+| MT-AUTH-002 | Sign-up form validation messages | |
+| MT-AUTH-005 | Still signed in after closing and reopening Expo Go | |
+| MT-AUTH-008 | Password reset: new password works, old one rejected (email in Mailpit, http://localhost:8025) | |
+| MT-AUTH-010 | Offline: profile save shows the network banner, app reopens signed in | |
+| MT-AUTH-011 | Admin revokes the phone's session → phone signed out | |
+| MT-WEB-002 | Web from the phone browser over Wi-Fi (`http://<PC-IP>:3000`) | |
+| MT-MOBILE-003 | Backend outage → *Check again* → recovery | |
+| MT-MOBILE-004 | Dark mode; TalkBack reads quiz cards (*World Capitals, Classic quiz · 10 questions*) and filter chips as selected/unselected | |
+| MT-MOBILE-005 | EAS development build — **needs your Expo account login** | BLOCKED |
+
+## Phase 2 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date |  |
+| Overall |  |
+| Open issues |  |
+
 ## Planned test IDs (later phases)
 
 MT-GAME-001 Create room · MT-GAME-002 Join room · MT-GAME-003 Three-player
