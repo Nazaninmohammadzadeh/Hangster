@@ -1,0 +1,235 @@
+import { Stack, useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/button';
+import { LoadError } from '@/components/load-error';
+import { Notice } from '@/components/notice';
+import { QuizCoverArt } from '@/components/quiz/quiz-cover-art';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { useQuiz } from '@/hooks/use-catalog';
+import { useTheme } from '@/hooks/use-theme';
+import type { QuizDetail } from '@/lib/api/catalog';
+import { ApiError } from '@/lib/api/client';
+import { categoryLabel, durationLabel, modeLabel, playersLabel } from '@/lib/catalog-labels';
+
+export function QuizScreen({ slug }: { slug: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const quiz = useQuiz(slug);
+
+  if (quiz.isPending) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
+      </ThemedView>
+    );
+  }
+  if (quiz.isError) {
+    return (
+      <ThemedView style={styles.centered}>
+        {quiz.error instanceof ApiError && quiz.error.status === 404 ? (
+          <NotFound />
+        ) : (
+          <LoadError error={quiz.error} onRetry={() => void quiz.refetch()} />
+        )}
+      </ThemedView>
+    );
+  }
+  return (
+    <>
+      {/* Header title for context (and the back button's label on iOS). */}
+      <Stack.Screen options={{ title: quiz.data.title }} />
+      <QuizDetails quiz={quiz.data} />
+    </>
+  );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+  const router = useRouter();
+
+  return (
+    <View style={styles.notFound}>
+      <ThemedText style={styles.notFoundEmoji} accessibilityElementsHidden>
+        🔍
+      </ThemedText>
+      <ThemedText type="subtitle" accessibilityRole="header" style={styles.textCenter}>
+        {t('quiz.notFound.title')}
+      </ThemedText>
+      <ThemedText themeColor="textSecondary" style={styles.textCenter}>
+        {t('quiz.notFound.description')}
+      </ThemedText>
+      <Button label={t('quiz.notFound.action')} onPress={() => router.navigate('/discover')} />
+    </View>
+  );
+}
+
+function QuizDetails({ quiz }: { quiz: QuizDetail }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const category = categoryLabel(t, quiz.category);
+
+  const stats = [
+    { key: 'questions', label: t('quiz.stats.questions'), value: String(quiz.question_count) },
+    {
+      key: 'duration',
+      label: t('quiz.stats.duration'),
+      value: durationLabel(t, quiz.estimated_duration_seconds),
+    },
+    { key: 'players', label: t('quiz.stats.players'), value: playersLabel(t, quiz) },
+    // Real numbers only: a quiz nobody played yet shows no play count at all.
+    ...(quiz.play_count > 0
+      ? [
+          {
+            key: 'plays',
+            label: t('quiz.stats.plays'),
+            value: new Intl.NumberFormat(i18n.language).format(quiz.play_count),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <ThemedView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
+        <QuizCoverArt cover={quiz.cover} size="lg" />
+
+        <View style={styles.badges}>
+          <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText type="smallBold">{modeLabel(t, quiz.game_mode)}</ThemedText>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('quiz.openCategory', { name: category })}
+            onPress={() =>
+              router.push({ pathname: '/category/[slug]', params: { slug: quiz.category.slug } })
+            }
+            style={[styles.badge, styles.categoryBadge, { borderColor: theme.border }]}>
+            <ThemedText type="smallBold">
+              {quiz.category.emoji} {category}
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        <View style={styles.heading}>
+          <ThemedText type="title" accessibilityRole="header">
+            {quiz.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {quiz.author
+              ? t('quiz.byAuthor', { name: quiz.author.display_name })
+              : t('quiz.byHangster')}
+          </ThemedText>
+        </View>
+
+        {quiz.description ? <ThemedText>{quiz.description}</ThemedText> : null}
+
+        <View
+          style={[
+            styles.stats,
+            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          ]}>
+          {stats.map((stat) => (
+            <View
+              key={stat.key}
+              accessible
+              accessibilityLabel={`${stat.label}: ${stat.value}`}
+              style={styles.stat}>
+              <ThemedText type="defaultBold" style={styles.textCenter} numberOfLines={2}>
+                {stat.value}
+              </ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.textCenter}>
+                {stat.label}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.play}>
+          {/* Playing arrives in the next phases; the button says so instead of failing. */}
+          <Button
+            label={quiz.is_solo_playable ? t('quiz.playSolo') : t('quiz.playWithFriends')}
+            disabled
+          />
+          <Notice
+            tone="info"
+            message={quiz.is_solo_playable ? t('quiz.soloComingSoon') : t('quiz.roomsComingSoon')}
+          />
+        </View>
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
+  content: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  badge: {
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    justifyContent: 'center',
+  },
+  categoryBadge: {
+    borderWidth: 1,
+    minHeight: MinTouchTarget - 12,
+  },
+  heading: {
+    gap: Spacing.one,
+  },
+  stats: {
+    flexDirection: 'row',
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.three,
+  },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.half,
+    paddingHorizontal: Spacing.one,
+  },
+  play: {
+    gap: Spacing.two,
+    marginTop: Spacing.two,
+  },
+  notFound: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  notFoundEmoji: {
+    fontSize: 48,
+    lineHeight: 58,
+  },
+  textCenter: {
+    textAlign: 'center',
+  },
+});

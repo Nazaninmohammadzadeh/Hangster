@@ -54,6 +54,9 @@ const modal = (title: string) =>
     headerLeft: Platform.OS === 'ios' ? () => <HeaderCloseButton /> : undefined,
   }) as const;
 
+// Pushed on top of the tabs with a back button; screens set their own title.
+const detail = { headerShown: true, title: '', headerBackButtonDisplayMode: 'minimal' } as const;
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const { t } = useTranslation();
@@ -72,6 +75,8 @@ export default function RootLayout() {
           <Stack.Screen name="sign-up" options={modal(t('auth.signUp.title'))} />
           <Stack.Screen name="forgot-password" options={modal(t('auth.forgot.title'))} />
           <Stack.Screen name="edit-profile" options={modal(t('profile.editTitle'))} />
+          <Stack.Screen name="quiz/[slug]" options={detail} />
+          <Stack.Screen name="category/[slug]" options={detail} />
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>

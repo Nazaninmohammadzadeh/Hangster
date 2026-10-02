@@ -1,0 +1,112 @@
+import '@/i18n';
+
+import { screen, userEvent } from '@testing-library/react-native';
+
+import { catalogApi } from '@/lib/api/catalog';
+import { quizDetail } from '@/lib/api/catalog-fixtures';
+import { ApiError } from '@/lib/api/client';
+import { renderWithQuery } from '@/lib/test-utils';
+
+import { QuizScreen } from './index';
+
+const mockRouter = { push: jest.fn(), navigate: jest.fn() };
+
+const mockScreenOptions = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  Stack: {
+    Screen: ({ options }: { options: unknown }) => {
+      mockScreenOptions(options);
+      return null;
+    },
+  },
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('@/lib/api/catalog', () => ({
+  ...jest.requireActual('@/lib/api/catalog'),
+  catalogApi: { getQuiz: jest.fn() },
+}));
+
+const getQuiz = jest.mocked(catalogApi.getQuiz);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('QuizScreen', () => {
+  it('describes a solo quiz and says honestly that playing comes next', async () => {
+    getQuiz.mockResolvedValue(quizDetail());
+    await renderWithQuery(<QuizScreen slug="world-capitals" />);
+
+    expect(await screen.findByRole('header', { name: 'World Capitals' })).toBeOnTheScreen();
+    expect(getQuiz).toHaveBeenCalledWith('world-capitals', expect.anything());
+    expect(mockScreenOptions).toHaveBeenLastCalledWith({ title: 'World Capitals' });
+    expect(screen.getByText('By Hangster')).toBeOnTheScreen();
+    expect(screen.getByText('Classic quiz')).toBeOnTheScreen();
+    expect(screen.getByText('Name the capital city of each country.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Questions: 10')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Duration: ~3 min')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Players: Solo or group')).toBeOnTheScreen();
+    // Never played yet: no play count rather than a made-up one.
+    expect(screen.queryByLabelText(/^Plays:/)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeDisabled();
+    expect(screen.getByText('Solo play arrives in the next update.')).toBeOnTheScreen();
+  });
+
+  it('explains that party games need a group', async () => {
+    getQuiz.mockResolvedValue(
+      quizDetail({
+        slug: 'most-likely-to-friends',
+        title: 'Most Likely To: Friends Edition',
+        game_mode: 'most_likely_to',
+        is_social: true,
+        is_solo_playable: false,
+        min_players: 3,
+        play_count: 1250,
+        is_official: false,
+        author: {
+          username: 'nazanin',
+          display_name: 'Nazanin',
+          avatar: { key: 'fox', emoji: '🦊', color: '#F97316' },
+        },
+      }),
+    );
+    await renderWithQuery(<QuizScreen slug="most-likely-to-friends" />);
+
+    expect(await screen.findByText('By Nazanin')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Players: 3+ players')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Plays: 1,250')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Play with friends' })).toBeDisabled();
+    expect(screen.getByText(/Live games with friends are coming soon/)).toBeOnTheScreen();
+  });
+
+  it('opens the quiz category', async () => {
+    getQuiz.mockResolvedValue(quizDetail());
+    const user = userEvent.setup();
+    await renderWithQuery(<QuizScreen slug="world-capitals" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Category: Geography' }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/category/[slug]',
+      params: { slug: 'geography' },
+    });
+  });
+
+  it('shows a not-found page for private or missing quizzes', async () => {
+    getQuiz.mockRejectedValue(
+      new ApiError(404, { error: { code: 'not_found', message: 'Not found.' } }),
+    );
+    const user = userEvent.setup();
+    await renderWithQuery(<QuizScreen slug="secret" />);
+
+    expect(await screen.findByRole('header', { name: 'Quiz not found' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Browse quizzes' }));
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/discover');
+  });
+});

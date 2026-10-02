@@ -2,7 +2,8 @@
   "common": {
     "close": "Close",
     "retry": "Try again",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "all": "All"
   },
   "tabs": {
     "home": "Home",
@@ -15,14 +16,80 @@
     "greeting": "Hey there 👋",
     "greetingNamed": "Hey, {{name}} 👋",
     "headline": "What do you want to play?",
-    "comingSoon": "Create Game and Join Game arrive with live rooms. For now, this build verifies the foundation."
+    "search": "Search quizzes",
+    "sections": {
+      "featured": "Featured",
+      "party": "Play with friends",
+      "categories": "Categories",
+      "trending": "Trending",
+      "new": "New"
+    },
+    "empty": "Nothing to play yet. New quizzes are on their way."
+  },
+  "discover": {
+    "title": "Discover",
+    "searchLabel": "Search quizzes",
+    "searchPlaceholder": "Quizzes, topics, categories…",
+    "clearSearch": "Clear search",
+    "modeFilter": "Game mode",
+    "categoryFilter": "Category",
+    "orderingFilter": "Sort by",
+    "resultCount_one": "{{count}} quiz",
+    "resultCount_other": "{{count}} quizzes",
+    "updating": "Updating…",
+    "noResults": "No quizzes match your search.",
+    "clearFilters": "Clear filters"
+  },
+  "orderings": {
+    "trending": "Trending",
+    "popular": "Popular",
+    "new": "New"
+  },
+  "modes": {
+    "classic_quiz": "Classic quiz",
+    "true_false": "True or false",
+    "this_or_that": "This or that",
+    "would_you_rather": "Would you rather",
+    "most_likely_to": "Most likely to",
+    "who_knows_me": "Who knows me",
+    "couple_match": "Couple match"
+  },
+  "category": {
+    "quizCount_one": "{{count}} quiz",
+    "quizCount_other": "{{count}} quizzes",
+    "empty": "Nothing to play in this category yet."
+  },
+  "quiz": {
+    "cardMeta_one": "{{mode}} · {{count}} question",
+    "cardMeta_other": "{{mode}} · {{count}} questions",
+    "rowMeta_one": "{{category}} · {{mode}} · {{count}} question",
+    "rowMeta_other": "{{category}} · {{mode}} · {{count}} questions",
+    "duration": "~{{count}} min",
+    "players": {
+      "solo": "Solo or group",
+      "group": "{{count}}+ players"
+    },
+    "stats": {
+      "questions": "Questions",
+      "duration": "Duration",
+      "players": "Players",
+      "plays": "Plays"
+    },
+    "byHangster": "By Hangster",
+    "byAuthor": "By {{name}}",
+    "openCategory": "Category: {{name}}",
+    "playSolo": "Play solo",
+    "playWithFriends": "Play with friends",
+    "soloComingSoon": "Solo play arrives in the next update.",
+    "roomsComingSoon": "Live games with friends are coming soon: one person hosts a room and everyone joins with a code.",
+    "notFound": {
+      "title": "Quiz not found",
+      "description": "It may be private, unpublished or removed.",
+      "action": "Browse quizzes"
+    }
   },
   "placeholder": {
     "badge": "Coming soon",
-    "discover": {
-      "title": "Discover",
-      "description": "Trending quizzes, party games and categories will live here."
-    },
     "create": {
       "title": "Create",
       "description": "Build your own quiz for friends, couples or game night."
