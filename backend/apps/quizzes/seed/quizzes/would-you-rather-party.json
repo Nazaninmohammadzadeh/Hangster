@@ -1,0 +1,23 @@
+{
+  "slug": "would-you-rather-party",
+  "title": "Would You Rather: Party Edition",
+  "description": "Impossible choices, instant debates. See how the group splits on every dilemma.",
+  "category": "party",
+  "game_mode": "would_you_rather",
+  "language": "en",
+  "cover": { "emoji": "🤔", "color": "#EC4899" },
+  "featured": true,
+  "time_limit": 15,
+  "questions": [
+    { "text": "Would you rather travel the world but never stay anywhere for more than a month, or live in your dream country but never travel again?", "options": ["Travel forever", "Settle in my dream country"] },
+    { "text": "Would you rather be able to fly or be invisible?", "options": ["Fly", "Be invisible"] },
+    { "text": "Would you rather always be 10 minutes late or always be 20 minutes early?", "options": ["10 minutes late", "20 minutes early"] },
+    { "text": "Would you rather have unlimited free travel or unlimited free food?", "options": ["Free travel", "Free food"] },
+    { "text": "Would you rather live without music or without movies?", "options": ["No music", "No movies"] },
+    { "text": "Would you rather talk to animals or speak every human language?", "options": ["Talk to animals", "Speak every language"] },
+    { "text": "Would you rather have a rewind button or a pause button for your life?", "options": ["Rewind", "Pause"] },
+    { "text": "Would you rather eat only pizza forever or never eat pizza again?", "options": ["Only pizza", "Never pizza"] },
+    { "text": "Would you rather explore outer space or the deep ocean?", "options": ["Outer space", "Deep ocean"] },
+    { "text": "Would you rather relive the same day for a year or skip ahead one year?", "options": ["Relive one day", "Skip a year"] }
+  ]
+}

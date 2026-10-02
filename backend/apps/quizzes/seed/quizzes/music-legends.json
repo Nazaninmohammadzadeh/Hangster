@@ -1,0 +1,20 @@
+{
+  "slug": "music-legends",
+  "title": "Music Legends",
+  "description": "Iconic bands, superstar singers and the instruments behind the hits.",
+  "category": "music",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🎸", "color": "#8B5CF6" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "Which band released the album \"Abbey Road\"?", "options": ["The Beatles", "The Rolling Stones", "Queen", "Pink Floyd"] },
+    { "text": "Freddie Mercury was the lead singer of which band?", "options": ["Queen", "The Who", "Aerosmith", "U2"] },
+    { "text": "How many strings does a standard guitar have?", "options": ["6", "4", "5", "8"] },
+    { "text": "Which artist is known as the \"King of Pop\"?", "options": ["Michael Jackson", "Elvis Presley", "Prince", "Justin Timberlake"] },
+    { "text": "Which composer wrote \"Für Elise\"?", "options": ["Ludwig van Beethoven", "Wolfgang Amadeus Mozart", "Johann Sebastian Bach", "Frédéric Chopin"] },
+    { "text": "Which instrument usually has 88 keys?", "options": ["Piano", "Organ", "Accordion", "Harpsichord"] },
+    { "text": "Elvis Presley is often called the King of…", "options": ["Rock and Roll", "Jazz", "Soul", "Country"] },
+    { "text": "Which country is the band ABBA from?", "options": ["Sweden", "Norway", "Denmark", "Finland"] }
+  ]
+}

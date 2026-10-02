@@ -1,0 +1,20 @@
+{
+  "slug": "sports-basics",
+  "title": "Sports Basics",
+  "description": "Rules and numbers every sports fan should know.",
+  "category": "sports",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🏅", "color": "#16A34A" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "How many players does a football (soccer) team have on the field?", "options": ["11", "10", "9", "12"] },
+    { "text": "In which sport would you perform a slam dunk?", "options": ["Basketball", "Volleyball", "Tennis", "Handball"] },
+    { "text": "How often are the Summer Olympic Games normally held?", "options": ["Every 4 years", "Every 2 years", "Every 3 years", "Every 5 years"] },
+    { "text": "In tennis, what is a score of zero called?", "options": ["Love", "Nil", "Duck", "Blank"] },
+    { "text": "How many rings are on the Olympic flag?", "options": ["5", "4", "6", "7"] },
+    { "text": "Which sport uses a shuttlecock?", "options": ["Badminton", "Squash", "Table tennis", "Cricket"] },
+    { "text": "How long is a marathon?", "options": ["42.195 km", "40 km", "21.1 km", "50 km"] },
+    { "text": "How many points is a touchdown worth in American football?", "options": ["6", "3", "7", "2"] }
+  ]
+}

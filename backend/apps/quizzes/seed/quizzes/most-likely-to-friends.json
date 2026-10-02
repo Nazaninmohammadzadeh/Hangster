@@ -1,0 +1,25 @@
+{
+  "slug": "most-likely-to-friends",
+  "title": "Most Likely To: Friends Edition",
+  "description": "Everyone votes for a friend. Twelve prompts guaranteed to start arguments (the fun kind). Best with 3 or more players.",
+  "category": "friends",
+  "game_mode": "most_likely_to",
+  "language": "en",
+  "cover": { "emoji": "😂", "color": "#F59E0B" },
+  "featured": true,
+  "time_limit": 15,
+  "questions": [
+    { "text": "Who is most likely to become famous?" },
+    { "text": "Who is most likely to forget their own birthday?" },
+    { "text": "Who is most likely to survive a zombie apocalypse?" },
+    { "text": "Who is most likely to cry during a movie?" },
+    { "text": "Who is most likely to start their own business?" },
+    { "text": "Who is most likely to get lost even with GPS on?" },
+    { "text": "Who is most likely to adopt ten pets?" },
+    { "text": "Who is most likely to win a reality TV show?" },
+    { "text": "Who is most likely to be late to their own wedding?" },
+    { "text": "Who is most likely to reply to a message a week later?" },
+    { "text": "Who is most likely to go viral online?" },
+    { "text": "Who is most likely to eat the last slice without asking?" }
+  ]
+}

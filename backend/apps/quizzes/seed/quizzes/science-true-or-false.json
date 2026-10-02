@@ -1,0 +1,22 @@
+{
+  "slug": "science-true-or-false",
+  "title": "True or False: Science Edition",
+  "description": "Famous facts and popular myths. Fast rounds — trust your gut!",
+  "category": "science",
+  "game_mode": "true_false",
+  "language": "en",
+  "cover": { "emoji": "🧪", "color": "#10B981" },
+  "time_limit": 15,
+  "questions": [
+    { "text": "Sound travels faster in water than in air.", "answer": true, "explanation": "About 1,480 m/s in water versus about 343 m/s in air." },
+    { "text": "The Sun is a star.", "answer": true },
+    { "text": "Humans have four lungs.", "answer": false, "explanation": "We have two lungs." },
+    { "text": "A bolt of lightning is hotter than the surface of the Sun.", "answer": true, "explanation": "Lightning can reach about 30,000 °C; the Sun's surface is about 5,500 °C." },
+    { "text": "Bats are blind.", "answer": false, "explanation": "Bats can see; many also use echolocation." },
+    { "text": "Water boils at a lower temperature on a high mountain than at sea level.", "answer": true, "explanation": "Lower air pressure lowers the boiling point." },
+    { "text": "The Great Wall of China is visible from the Moon with the naked eye.", "answer": false },
+    { "text": "An octopus has three hearts.", "answer": true },
+    { "text": "A magnet will pick up a pure gold ring.", "answer": false, "explanation": "Gold is not magnetic." },
+    { "text": "Venus is the hottest planet in our solar system.", "answer": true, "explanation": "Its thick carbon dioxide atmosphere traps heat, even though Mercury is closer to the Sun." }
+  ]
+}

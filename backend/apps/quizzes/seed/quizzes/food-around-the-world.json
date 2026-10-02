@@ -1,0 +1,20 @@
+{
+  "slug": "food-around-the-world",
+  "title": "Around the World in Food",
+  "description": "Guess where famous dishes come from — warning: may cause hunger.",
+  "category": "food",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🌮", "color": "#F97316" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "Sushi is a traditional dish from which country?", "options": ["Japan", "China", "Thailand", "Vietnam"] },
+    { "text": "Tacos are a traditional food from which country?", "options": ["Mexico", "Spain", "Peru", "Brazil"] },
+    { "text": "What is the main ingredient of guacamole?", "options": ["Avocado", "Tomato", "Lime", "Green pepper"] },
+    { "text": "Paella is a traditional rice dish from which country?", "options": ["Spain", "Italy", "Portugal", "Greece"] },
+    { "text": "Which spice is the most expensive by weight?", "options": ["Saffron", "Vanilla", "Cardamom", "Cinnamon"], "explanation": "Each saffron thread is picked by hand from crocus flowers." },
+    { "text": "What is the main ingredient of hummus?", "options": ["Chickpeas", "Lentils", "Green peas", "Fava beans"] },
+    { "text": "Pizza Margherita is associated with which Italian city?", "options": ["Naples", "Rome", "Milan", "Venice"] },
+    { "text": "Kimchi is a traditional side dish from which country?", "options": ["Korea", "Japan", "China", "Thailand"] }
+  ]
+}

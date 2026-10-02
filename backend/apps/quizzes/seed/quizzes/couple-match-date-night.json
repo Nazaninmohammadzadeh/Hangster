@@ -1,0 +1,23 @@
+{
+  "slug": "couple-match-date-night",
+  "title": "Couple Match: Date Night",
+  "description": "Answer privately, then see how often you match. A game for fun — not a compatibility test!",
+  "category": "couples",
+  "game_mode": "couple_match",
+  "language": "en",
+  "cover": { "emoji": "💞", "color": "#E11D48" },
+  "featured": true,
+  "time_limit": 20,
+  "questions": [
+    { "text": "Our ideal vacation", "options": ["Beach", "Mountains", "City break", "Road trip"] },
+    { "text": "The perfect date", "options": ["Fancy dinner", "Picnic", "Movie night at home", "Concert"] },
+    { "text": "Best way to spend a rainy day", "options": ["Cosy movies", "Cooking together", "Board games", "Sleeping in"] },
+    { "text": "Our dream home", "options": ["City apartment", "Countryside house", "Beach house", "Tiny house"] },
+    { "text": "The pet we'd adopt", "options": ["Dog", "Cat", "One of each", "No pets"] },
+    { "text": "Our song would be a…", "options": ["Romantic ballad", "Dance hit", "Rock anthem", "Indie chill track"] },
+    { "text": "The perfect anniversary gift", "options": ["An experience", "Jewellery", "A handwritten letter", "A surprise trip"] },
+    { "text": "Sunday morning plan", "options": ["Brunch out", "Breakfast in bed", "Morning run", "Sleep till noon"] },
+    { "text": "Dream trip together", "options": ["Paris", "Tokyo", "Bali", "New York"] },
+    { "text": "Date night dessert", "options": ["Ice cream", "Chocolate cake", "Fruit", "Crêpes"] }
+  ]
+}

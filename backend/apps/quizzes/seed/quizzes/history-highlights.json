@@ -1,0 +1,20 @@
+{
+  "slug": "history-highlights",
+  "title": "History Highlights",
+  "description": "From ancient empires to the Moon landing.",
+  "category": "history",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "📜", "color": "#B45309" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "Who was the first person to walk on the Moon?", "options": ["Neil Armstrong", "Buzz Aldrin", "Yuri Gagarin", "Michael Collins"] },
+    { "text": "In which year did World War II end?", "options": ["1945", "1944", "1946", "1939"] },
+    { "text": "Which civilisation built Machu Picchu?", "options": ["The Inca", "The Maya", "The Aztecs", "The Olmecs"] },
+    { "text": "Who painted the Mona Lisa?", "options": ["Leonardo da Vinci", "Michelangelo", "Raphael", "Sandro Botticelli"] },
+    { "text": "In which year did the Berlin Wall fall?", "options": ["1989", "1991", "1987", "1990"] },
+    { "text": "Who was the first emperor of Rome?", "options": ["Augustus", "Julius Caesar", "Nero", "Caligula"], "explanation": "Julius Caesar was a dictator; his heir Augustus became the first emperor in 27 BC." },
+    { "text": "Which ship sank on its maiden voyage in 1912?", "options": ["Titanic", "Lusitania", "Britannic", "Olympic"] },
+    { "text": "Who developed the theory of relativity?", "options": ["Albert Einstein", "Isaac Newton", "Niels Bohr", "Galileo Galilei"] }
+  ]
+}

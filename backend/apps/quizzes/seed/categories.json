@@ -1,0 +1,14 @@
+[
+  { "slug": "party", "name": "Party", "emoji": "🎉", "color": "#EC4899", "sort_order": 10, "description": "Icebreakers and votes for game night." },
+  { "slug": "couples", "name": "Couples", "emoji": "❤️", "color": "#E11D48", "sort_order": 20, "description": "How well do you two match?" },
+  { "slug": "friends", "name": "Friends", "emoji": "👥", "color": "#F59E0B", "sort_order": 30, "description": "Find out who really knows who." },
+  { "slug": "general-knowledge", "name": "General Knowledge", "emoji": "🧠", "color": "#7C3AED", "sort_order": 40, "description": "A bit of everything." },
+  { "slug": "geography", "name": "Geography", "emoji": "🌍", "color": "#0EA5E9", "sort_order": 50, "description": "Countries, capitals and the world map." },
+  { "slug": "science", "name": "Science", "emoji": "🔬", "color": "#10B981", "sort_order": 60, "description": "Space, nature and how things work." },
+  { "slug": "history", "name": "History", "emoji": "🏛️", "color": "#B45309", "sort_order": 70, "description": "Moments that shaped the world." },
+  { "slug": "movies", "name": "Movies", "emoji": "🎬", "color": "#EF4444", "sort_order": 80, "description": "Film classics and blockbusters." },
+  { "slug": "music", "name": "Music", "emoji": "🎵", "color": "#8B5CF6", "sort_order": 90, "description": "Legends, bands and instruments." },
+  { "slug": "sports", "name": "Sports", "emoji": "⚽", "color": "#16A34A", "sort_order": 100, "description": "Rules, records and big events." },
+  { "slug": "food", "name": "Food", "emoji": "🍕", "color": "#F97316", "sort_order": 110, "description": "Dishes from every corner of the world." },
+  { "slug": "animals", "name": "Animals", "emoji": "🐾", "color": "#65A30D", "sort_order": 120, "description": "Wild facts about wild creatures." }
+]

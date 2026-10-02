@@ -1,0 +1,23 @@
+{
+  "slug": "world-capitals",
+  "title": "World Capitals",
+  "description": "From Ottawa to Canberra: can you name the capital before the timer runs out? Watch out for the famous trick questions.",
+  "category": "geography",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🗺️", "color": "#0EA5E9" },
+  "featured": true,
+  "time_limit": 20,
+  "questions": [
+    { "text": "What is the capital of Japan?", "options": ["Tokyo", "Osaka", "Kyoto", "Seoul"] },
+    { "text": "What is the capital of Canada?", "options": ["Ottawa", "Toronto", "Vancouver", "Montreal"] },
+    { "text": "What is the capital of Australia?", "options": ["Canberra", "Sydney", "Melbourne", "Perth"], "explanation": "Canberra was purpose-built as a compromise between Sydney and Melbourne." },
+    { "text": "What is the capital of Brazil?", "options": ["Brasília", "Rio de Janeiro", "São Paulo", "Salvador"] },
+    { "text": "What is the capital of Turkey?", "options": ["Ankara", "Istanbul", "İzmir", "Antalya"], "explanation": "Ankara has been the capital since 1923; Istanbul is the largest city." },
+    { "text": "What is the capital of Egypt?", "options": ["Cairo", "Alexandria", "Giza", "Luxor"] },
+    { "text": "What is the capital of Spain?", "options": ["Madrid", "Barcelona", "Seville", "Valencia"] },
+    { "text": "What is the capital of Kenya?", "options": ["Nairobi", "Mombasa", "Kampala", "Addis Ababa"] },
+    { "text": "What is the capital of Argentina?", "options": ["Buenos Aires", "Santiago", "Montevideo", "Córdoba"] },
+    { "text": "What is the capital of South Korea?", "options": ["Seoul", "Busan", "Pyongyang", "Incheon"] }
+  ]
+}

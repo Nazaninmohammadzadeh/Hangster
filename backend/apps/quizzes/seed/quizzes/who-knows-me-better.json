@@ -1,0 +1,22 @@
+{
+  "slug": "who-knows-me-better",
+  "title": "Who Knows Me Better?",
+  "description": "One player answers secretly, everyone else guesses. Find out which friend really knows you best.",
+  "category": "friends",
+  "game_mode": "who_knows_me",
+  "language": "en",
+  "cover": { "emoji": "🕵️", "color": "#F59E0B" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "The perfect weekend", "options": ["Movie marathon", "Outdoor adventure", "Party with friends", "Sleeping in"] },
+    { "text": "Favourite food", "options": ["Pizza", "Sushi", "Burger", "Tacos"] },
+    { "text": "Dream vacation", "options": ["Beach resort", "Big city", "Mountain cabin", "Road trip"] },
+    { "text": "Mornings are…", "options": ["Up at sunrise", "Snooze button champion", "Fine after coffee", "Never before noon"] },
+    { "text": "Superpower of choice", "options": ["Flying", "Invisibility", "Teleportation", "Mind reading"] },
+    { "text": "Go-to drink", "options": ["Coffee", "Tea", "Juice", "Soda"] },
+    { "text": "Pet of choice", "options": ["Dog", "Cat", "Fish", "No pets, thanks"] },
+    { "text": "Favourite movie genre", "options": ["Comedy", "Horror", "Romance", "Action"] },
+    { "text": "Biggest fear", "options": ["Spiders", "Heights", "Public speaking", "The dark"] },
+    { "text": "Ideal Friday night", "options": ["Out dancing", "Board games", "Series and snacks", "Dinner with friends"] }
+  ]
+}

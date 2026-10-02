@@ -1,0 +1,85 @@
+{
+  "slug": "this-or-that-food-fight",
+  "title": "This or That: Food Fight",
+  "description": "Pizza or burger? Sweet or salty? Settle the group's biggest food debates.",
+  "category": "food",
+  "game_mode": "this_or_that",
+  "language": "en",
+  "cover": {
+    "emoji": "🍔",
+    "color": "#F97316"
+  },
+  "time_limit": 10,
+  "questions": [
+    {
+      "text": "Pizza or burger?",
+      "options": [
+        "Pizza",
+        "Burger"
+      ]
+    },
+    {
+      "text": "Sweet or salty?",
+      "options": [
+        "Sweet",
+        "Salty"
+      ]
+    },
+    {
+      "text": "Coffee or tea?",
+      "options": [
+        "Coffee",
+        "Tea"
+      ]
+    },
+    {
+      "text": "Chocolate or vanilla?",
+      "options": [
+        "Chocolate",
+        "Vanilla"
+      ]
+    },
+    {
+      "text": "Best meal of the day?",
+      "options": [
+        "Breakfast",
+        "Dinner"
+      ]
+    },
+    {
+      "text": "Spicy or mild?",
+      "options": [
+        "Spicy",
+        "Mild"
+      ]
+    },
+    {
+      "text": "Pancakes or waffles?",
+      "options": [
+        "Pancakes",
+        "Waffles"
+      ]
+    },
+    {
+      "text": "Fries or onion rings?",
+      "options": [
+        "Fries",
+        "Onion rings"
+      ]
+    },
+    {
+      "text": "Tonight we…",
+      "options": [
+        "Cook at home",
+        "Order in"
+      ]
+    },
+    {
+      "text": "Ice cream or cake?",
+      "options": [
+        "Ice cream",
+        "Cake"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "movie-night-trivia",
+  "title": "Movie Night Trivia",
+  "description": "Blockbusters, animated favourites and cinema classics.",
+  "category": "movies",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🍿", "color": "#EF4444" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "Who directed \"Jurassic Park\" (1993)?", "options": ["Steven Spielberg", "James Cameron", "George Lucas", "Ridley Scott"] },
+    { "text": "What colour are Dorothy's slippers in the 1939 film \"The Wizard of Oz\"?", "options": ["Ruby red", "Silver", "Glass", "Blue"], "explanation": "They were silver in the original book." },
+    { "text": "Which film won the first Academy Award for Best Animated Feature?", "options": ["Shrek", "Monsters, Inc.", "Spirited Away", "Ice Age"] },
+    { "text": "What is the name of the cowboy toy in \"Toy Story\"?", "options": ["Woody", "Buzz", "Rex", "Slinky"] },
+    { "text": "In which fictional country is \"Black Panther\" (2018) set?", "options": ["Wakanda", "Genovia", "Zamunda", "Latveria"] },
+    { "text": "Which film series features Jedi knights?", "options": ["Star Wars", "Star Trek", "Dune", "The Matrix"] },
+    { "text": "Who played Jack Dawson in \"Titanic\" (1997)?", "options": ["Leonardo DiCaprio", "Brad Pitt", "Matt Damon", "Johnny Depp"] },
+    { "text": "Which animated film features a snowman named Olaf?", "options": ["Frozen", "Tangled", "Moana", "Brave"] }
+  ]
+}

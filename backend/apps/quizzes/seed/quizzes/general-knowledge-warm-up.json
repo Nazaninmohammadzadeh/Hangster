@@ -1,0 +1,23 @@
+{
+  "slug": "general-knowledge-warm-up",
+  "title": "General Knowledge Warm-up",
+  "description": "Ten quick questions to get everyone's brain going. Perfect as a first round.",
+  "category": "general-knowledge",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🧠", "color": "#7C3AED" },
+  "featured": true,
+  "time_limit": 20,
+  "questions": [
+    { "text": "How many continents are there on Earth?", "options": ["7", "5", "6", "8"], "explanation": "Africa, Antarctica, Asia, Australia (Oceania), Europe, North America and South America." },
+    { "text": "What is the largest ocean on Earth?", "options": ["Pacific Ocean", "Atlantic Ocean", "Indian Ocean", "Arctic Ocean"] },
+    { "text": "How many sides does a hexagon have?", "options": ["6", "5", "7", "8"] },
+    { "text": "Which planet is known as the Red Planet?", "options": ["Mars", "Venus", "Jupiter", "Mercury"], "explanation": "Iron oxide (rust) in its soil gives Mars its red colour." },
+    { "text": "At what temperature does pure water freeze at sea level?", "options": ["0 °C", "32 °C", "-10 °C", "100 °C"] },
+    { "text": "Which gas do plants take in from the air for photosynthesis?", "options": ["Carbon dioxide", "Oxygen", "Nitrogen", "Hydrogen"] },
+    { "text": "How many minutes are there in one full day?", "options": ["1,440", "1,240", "1,400", "2,400"], "explanation": "24 hours × 60 minutes = 1,440 minutes." },
+    { "text": "What is the largest planet in our solar system?", "options": ["Jupiter", "Saturn", "Neptune", "Earth"] },
+    { "text": "What is the hardest natural substance?", "options": ["Diamond", "Gold", "Iron", "Quartz"] },
+    { "text": "In which country are the Pyramids of Giza?", "options": ["Egypt", "Mexico", "Peru", "Sudan"] }
+  ]
+}

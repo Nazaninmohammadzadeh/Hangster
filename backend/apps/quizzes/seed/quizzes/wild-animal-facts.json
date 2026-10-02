@@ -1,0 +1,20 @@
+{
+  "slug": "wild-animal-facts",
+  "title": "Wild Animal Facts",
+  "description": "Speedy cats, giant whales and other record-breakers of the animal kingdom.",
+  "category": "animals",
+  "game_mode": "classic_quiz",
+  "language": "en",
+  "cover": { "emoji": "🦁", "color": "#65A30D" },
+  "time_limit": 20,
+  "questions": [
+    { "text": "What is the fastest land animal?", "options": ["Cheetah", "Lion", "Pronghorn", "Greyhound"] },
+    { "text": "Which mammal can truly fly (not just glide)?", "options": ["Bat", "Flying squirrel", "Sugar glider", "Colugo"] },
+    { "text": "What is the largest animal on Earth?", "options": ["Blue whale", "African elephant", "Whale shark", "Giraffe"] },
+    { "text": "How many legs does a spider have?", "options": ["8", "6", "10", "12"] },
+    { "text": "Which bird is famous for copying human speech?", "options": ["Parrot", "Owl", "Eagle", "Pigeon"] },
+    { "text": "What is a group of lions called?", "options": ["A pride", "A pack", "A herd", "A school"] },
+    { "text": "Which animal is known as the \"ship of the desert\"?", "options": ["Camel", "Horse", "Llama", "Donkey"] },
+    { "text": "What do giant pandas mostly eat?", "options": ["Bamboo", "Fish", "Fruit", "Insects"] }
+  ]
+}

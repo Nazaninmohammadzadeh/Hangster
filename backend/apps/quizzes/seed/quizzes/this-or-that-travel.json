@@ -1,0 +1,86 @@
+{
+  "slug": "this-or-that-travel",
+  "title": "This or That: Travel",
+  "description": "Beach or mountains? Plane or train? Ten quick picks that reveal everyone's travel style.",
+  "category": "party",
+  "game_mode": "this_or_that",
+  "language": "en",
+  "cover": {
+    "emoji": "🏝️",
+    "color": "#06B6D4"
+  },
+  "featured": true,
+  "time_limit": 10,
+  "questions": [
+    {
+      "text": "Beach or mountains?",
+      "options": [
+        "Beach",
+        "Mountains"
+      ]
+    },
+    {
+      "text": "City break or countryside escape?",
+      "options": [
+        "City break",
+        "Countryside escape"
+      ]
+    },
+    {
+      "text": "Plane or train?",
+      "options": [
+        "Plane",
+        "Train"
+      ]
+    },
+    {
+      "text": "Hotel or camping?",
+      "options": [
+        "Hotel",
+        "Camping"
+      ]
+    },
+    {
+      "text": "Summer trip or winter trip?",
+      "options": [
+        "Summer trip",
+        "Winter trip"
+      ]
+    },
+    {
+      "text": "How do you travel?",
+      "options": [
+        "Plan everything",
+        "Go with the flow"
+      ]
+    },
+    {
+      "text": "Window seat or aisle seat?",
+      "options": [
+        "Window seat",
+        "Aisle seat"
+      ]
+    },
+    {
+      "text": "Street food or fancy restaurant?",
+      "options": [
+        "Street food",
+        "Fancy restaurant"
+      ]
+    },
+    {
+      "text": "Sunrise or sunset?",
+      "options": [
+        "Sunrise",
+        "Sunset"
+      ]
+    },
+    {
+      "text": "Backpack or suitcase?",
+      "options": [
+        "Backpack",
+        "Suitcase"
+      ]
+    }
+  ]
+}
