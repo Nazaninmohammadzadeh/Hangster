@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
+import { SiteHeader } from '@/components/site-header';
 import { SystemStatus } from '@/components/system-status';
 import { SHOW_DIAGNOSTICS } from '@/lib/config';
 
@@ -8,9 +9,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center px-6 py-6">
-        <span className="text-primary text-xl font-extrabold tracking-tight">{t('brand')}</span>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 px-6 pb-16 lg:flex-row lg:items-start lg:gap-16 lg:pt-12">
         <section className="flex flex-1 flex-col gap-6">

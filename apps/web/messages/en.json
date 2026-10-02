@@ -37,5 +37,29 @@
     "latency": "{ms} ms",
     "offset": "{sign}{ms} ms",
     "notAvailable": "—"
+  },
+  "resetPassword": {
+    "metaTitle": "Reset password — Hangster",
+    "title": "Choose a new password",
+    "intro": "Pick a new password for your Hangster account. You'll be signed out on every device.",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat new password",
+    "hint": "At least 8 characters. Avoid common passwords.",
+    "submit": "Save new password",
+    "saving": "Saving…",
+    "success": "Your password has been changed.",
+    "successHint": "Open Hangster and sign in with your new password.",
+    "invalidLink": "This reset link is invalid or has expired.",
+    "invalidLinkHint": "Links work once and expire after 60 minutes. In the app, go to Profile → Sign in → Forgot password? to get a new one.",
+    "errors": {
+      "mismatch": "The passwords don't match.",
+      "password_too_short": "Use at least 8 characters.",
+      "password_too_common": "This password is too common.",
+      "password_entirely_numeric": "Use letters too, not only numbers.",
+      "password_too_similar": "Too similar to your username or email.",
+      "throttled": "Too many attempts. Try again in {seconds} seconds.",
+      "network": "Can't reach Hangster. Check your connection and try again.",
+      "unexpected": "Something went wrong. Please try again."
+    }
   }
 }
