@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from channels.layers import InMemoryChannelLayer
 from channels.routing import URLRouter
 from channels.security.websocket import OriginValidator
 from channels.testing import WebsocketCommunicator
@@ -77,6 +78,23 @@ async def test_oversized_request_id_is_rejected(socket):
 
     error = await socket.receive_json_from()
     assert error["payload"]["code"] == "invalid_request_id"
+
+
+async def test_channel_layer_failure_is_reported_without_closing_socket(socket, monkeypatch):
+    async def broken_send(self, channel, message):
+        raise ConnectionError("redis is down")
+
+    monkeypatch.setattr(InMemoryChannelLayer, "send", broken_send)
+    await socket.send_json_to({"type": "health.ping", "request_id": "while-down"})
+
+    error = await socket.receive_json_from()
+    assert error["type"] == "health.error"
+    assert error["payload"]["code"] == "channel_layer_unavailable"
+    assert error["request_id"] == "while-down"
+
+    monkeypatch.undo()
+    await socket.send_json_to({"type": "health.ping", "request_id": "recovered"})
+    assert (await socket.receive_json_from())["type"] == "health.pong"
 
 
 async def test_unknown_path_is_closed_with_not_found_code():

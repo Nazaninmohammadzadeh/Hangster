@@ -64,9 +64,18 @@ class HealthConsumer(AsyncWebsocketConsumer):
             return
 
         # Reply via the channel layer so a pong proves the layer round trip too.
-        await self.channel_layer.send(
-            self.channel_name, {"type": "health.pong", "request_id": request_id}
-        )
+        try:
+            await self.channel_layer.send(
+                self.channel_name, {"type": "health.pong", "request_id": request_id}
+            )
+        except Exception:
+            # Report the outage to the client instead of crashing the socket (1011).
+            logger.warning("Channel layer send failed in health socket", exc_info=True)
+            await self._send_error(
+                "channel_layer_unavailable",
+                "The realtime backend is unavailable.",
+                request_id=request_id,
+            )
 
     async def health_pong(self, event: dict[str, Any]) -> None:
         await self._send(
