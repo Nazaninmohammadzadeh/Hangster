@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+/*
+ * Hangster design tokens (kept in sync with apps/mobile/src/constants/theme.ts).
+ * Primary coral meets WCAG AA (4.7:1) with white text in light mode.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #14121a;
+  --muted: #5f5b6b;
+  --surface: #f4f2f7;
+  --surface-strong: #e9e5f0;
+  --border: #e3dfea;
+  --primary: #d92d55;
+  --on-primary: #ffffff;
+  --success: #12804a;
+  --warning: #a35f00;
+  --danger: #c9302f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f0d14;
+    --foreground: #f7f5fa;
+    --muted: #aba6b8;
+    --surface: #1c1924;
+    --surface-strong: #2a2633;
+    --border: #2f2b39;
+    --primary: #ff6b8a;
+    --on-primary: #1a0b10;
+    --success: #3dd68c;
+    --warning: #ffb224;
+    --danger: #ff6369;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

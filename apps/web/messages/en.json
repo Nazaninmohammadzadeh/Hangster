@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "Hangster — quizzes & party games with friends",
+    "description": "One place for quiz night, party games, friend quizzes and couple games. Create a room, share the code, play together."
+  },
+  "home": {
+    "brand": "Hangster",
+    "eyebrow": "Quiz night · Party games · Friend quizzes",
+    "headline": "What do you want to play tonight?",
+    "lede": "Trivia, couple games, Most Likely To and quizzes made by your friends — all in one room. Live rooms, hosting and joining from the browser are on the way.",
+    "foundationNote": "This build verifies the platform foundation."
+  },
+  "status": {
+    "title": "System status",
+    "subtitle": "Developer diagnostics",
+    "backendUrl": "Backend",
+    "checking": "Checking…",
+    "retry": "Check again",
+    "allOk": "All systems operational",
+    "degraded": "Some services are down",
+    "unreachable": "Can't reach the backend",
+    "unreachableHint": "Start the backend (uv run python manage.py runserver 0.0.0.0:8000) and make sure this device can reach port 8000.",
+    "rows": {
+      "api": "API (HTTP)",
+      "database": "Database",
+      "redis": "Redis",
+      "channelLayer": "Channel layer",
+      "websocket": "WebSocket",
+      "clockOffset": "Clock offset"
+    },
+    "state": {
+      "ok": "OK",
+      "error": "Error",
+      "unknown": "Unknown",
+      "pending": "Checking"
+    },
+    "latency": "{ms} ms",
+    "offset": "{sign}{ms} ms",
+    "notAvailable": "—"
+  }
+}
