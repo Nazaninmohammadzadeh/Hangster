@@ -1,0 +1,48 @@
+# Local development infrastructure only: PostgreSQL + Redis.
+# The Django backend, Next.js web app and Expo app run on the host machine
+# during early development (see docs/decisions.md, ADR-0004).
+#
+#   docker compose up -d        # start
+#   docker compose ps           # status / health
+#   docker compose down         # stop (data is kept in the named volume)
+#   docker compose down -v      # stop AND delete all local database data
+
+name: hangster
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hangster}
+      POSTGRES_USER: ${POSTGRES_USER:-hangster}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hangster_dev_password}
+    ports:
+      # Bound to localhost only: the database is never exposed to the LAN.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<major>/docker,
+      # so the volume is mounted on /var/lib/postgresql (not .../data).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # Redis holds only ephemeral data (channel layer, cache, rate limits),
+    # so persistence is disabled in development.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:
