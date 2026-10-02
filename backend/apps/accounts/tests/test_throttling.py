@@ -1,20 +1,9 @@
 import pytest
 from django.test import override_settings
-from rest_framework.settings import api_settings
+
+from apps.core.testing import throttle_rates as rates
 
 pytestmark = pytest.mark.django_db
-
-
-def rates(**overrides):
-    return {
-        "REST_FRAMEWORK": {
-            **api_settings.user_settings,
-            "DEFAULT_THROTTLE_RATES": {
-                **api_settings.user_settings["DEFAULT_THROTTLE_RATES"],
-                **overrides,
-            },
-        }
-    }
 
 
 def test_login_is_rate_limited_per_client(api_client, user):

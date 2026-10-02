@@ -3,6 +3,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.accounts import services
+from apps.accounts.models import User
 from apps.accounts.tests import DEFAULT_PASSWORD
 
 
@@ -50,3 +51,11 @@ def session(user) -> services.SessionTokens:
 def auth_client(api_client, session) -> APIClient:
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {session.access}")
     return api_client
+
+
+@pytest.fixture
+def admin_client(client):
+    """Django test client logged in to the admin as a superuser."""
+    admin = User.objects.create_superuser("boss", "boss@example.com", "a-strong-admin-pass")
+    client.force_login(admin)
+    return client

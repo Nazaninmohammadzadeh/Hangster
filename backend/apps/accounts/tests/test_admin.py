@@ -6,13 +6,6 @@ from apps.accounts.models import RefreshToken, User
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def admin_client(client):
-    admin = User.objects.create_superuser("boss", "boss@example.com", "a-strong-admin-pass")
-    client.force_login(admin)
-    return client
-
-
 def test_admin_lists_users_with_profiles(admin_client, user):
     response = admin_client.get("/admin/accounts/user/")
 
