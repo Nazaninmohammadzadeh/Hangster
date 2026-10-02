@@ -57,8 +57,9 @@ consumers never contain business rules; query helpers only where querysets get c
   `config.settings.prod`, which fails fast when required values are missing.
 - DRF is secure by default (`IsAuthenticated`); public endpoints opt in with `AllowAny`.
 - Every DRF error uses one envelope with stable codes (`apps/core/api.py`, [api.md](api.md)).
-- Email uses Django 6.1 `MAILERS`: readable console output in development, SMTP from env vars
-  in production, the locmem outbox in tests.
+- Email uses Django 6.1 `MAILERS`: SMTP to Mailpit in development (inbox at
+  http://localhost:8025; `DEV_MAILER=console` prints to the terminal), SMTP from env vars in
+  production, the locmem outbox in tests.
 - `CONN_MAX_AGE = 0` under ASGI until psycopg connection pooling is introduced.
 - All timestamps are stored in UTC (`USE_TZ = True`, `TIME_ZONE = "UTC"`).
 

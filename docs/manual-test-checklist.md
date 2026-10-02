@@ -263,11 +263,11 @@ Run on the physical Android phone (Expo Go is fine for these flows; secure stora
 | Field | Value |
 | --- | --- |
 | Preconditions | Account from MT-AUTH-001; signed out on the phone |
-| Steps | 1. Sign in screen → **Forgot password?** → your email → **Send reset link** 2. In the backend terminal copy the link `http://localhost:3000/reset-password?uid=…&token=…` (one line) 3. Open it in the PC browser, enter a new password twice → **Save new password** 4. On the phone sign in with the OLD password, then the NEW one 5. Open the same link again and submit |
+| Steps | 1. Sign in screen → **Forgot password?** → your email → **Send reset link** 2. On the PC open the development inbox **http://localhost:8025** (Mailpit) and open the *Reset your Hangster password* email 3. Click the link (opens `http://localhost:3000/reset-password?…` in the PC browser), enter a new password twice → **Save new password** 4. On the phone sign in with the OLD password, then the NEW one 5. Open the same link again and submit |
 | Expected result | 1. Confirmation *If an account uses … a reset link is on its way* 3. *Your password has been changed.* 4. Old password rejected, new one works 5. *This reset link is invalid or has expired.* |
 | Actual result | |
 | Pass/Fail | |
-| Notes | Development prints emails to the backend console; real email sending needs an email provider (production) |
+| Notes | In development no email reaches a real mailbox (Gmail etc.) — every email lands in Mailpit. Real delivery needs an email provider's SMTP credentials (production; you will be asked first) |
 
 ### MT-AUTH-009 — Login rate limit
 

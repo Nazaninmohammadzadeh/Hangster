@@ -1,4 +1,4 @@
-# Local development infrastructure only: PostgreSQL + Redis.
+# Local development infrastructure only: PostgreSQL, Redis and Mailpit.
 # The Django backend, Next.js web app and Expo app run on the host machine
 # during early development (see docs/decisions.md, ADR-0004).
 #
@@ -40,6 +40,20 @@ services:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mailpit:
+    # Local email catcher: every email the backend sends in development lands
+    # in a web inbox at http://localhost:8025 — nothing reaches real mailboxes.
+    image: axllent/mailpit:v1.31.3
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
       timeout: 3s
       retries: 12

@@ -190,8 +190,11 @@ device and email client.
 
 **Decision.** `POST /api/auth/password-reset/` always answers 202; the email links to
 `<FRONTEND_URL>/reset-password?uid&token` (Django's token generator: single use, 1 hour).
-Development uses a readable console mailer so links are copyable (Django's console backend
-prints quoted-printable). Production SMTP credentials come from env vars at deployment time.
+Development sends real SMTP to **Mailpit** (docker compose, inbox at http://localhost:8025) so the
+whole delivery path is exercised and links are clickable; `DEV_MAILER=console` prints readable
+emails to the backend terminal instead. If sending fails, the API still answers 202 (a 500 would
+reveal that the account exists) and logs the error. Production SMTP credentials come from env
+vars at deployment time.
 
 ## ADR-0018 — Preset emoji avatars served by the API
 

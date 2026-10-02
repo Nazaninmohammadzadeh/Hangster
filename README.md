@@ -15,7 +15,7 @@ couple games in one place. Create a room, share a 6-digit code, play together.
 | Mobile         | Expo SDK 57 (React Native 0.86, React 19.2), Expo Router, TanStack Query, i18next |
 | Web            | Next.js 16.3 (App Router), React 19.2, Tailwind CSS 4, next-intl                  |
 | Backend        | Django 6.1, Django REST Framework 3.18, Channels 4.3 + Daphne 4.2 (ASGI)          |
-| Data           | PostgreSQL 18, Redis 8 (Docker Compose for local development)                     |
+| Data           | PostgreSQL 18, Redis 8, Mailpit (Docker Compose for local development)           |
 | Tooling        | Python 3.13 via uv, Node 22 + npm, pytest, Ruff, Jest + RNTL, Playwright, ESLint  |
 
 Why these versions and alternatives considered: [`docs/decisions.md`](docs/decisions.md).
@@ -75,6 +75,7 @@ npm run start:go                       # Expo Go; or `npm start` for a developme
 | Metro      | http://localhost:8081                |
 | PostgreSQL | 127.0.0.1:5433 (not exposed to LAN)  |
 | Redis      | 127.0.0.1:6379 (not exposed to LAN)  |
+| Mailpit    | http://localhost:8025 — development email inbox (nothing is sent to real mailboxes) |
 
 Phones reach the backend through your computer's LAN IP on port 8000; the apps work this out
 automatically in development (see [`docs/architecture.md`](docs/architecture.md#backend-url-discovery)).

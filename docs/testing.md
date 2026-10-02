@@ -47,7 +47,7 @@ when both pass (master plan §69). Manual tests live in
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
-| Backend pytest                | 102 passed (registration, login, sessions/rotation/reuse, profile, password reset, throttling, admin, health, WebSocket, Redis resilience, error envelope) |
+| Backend pytest                | 103 passed (registration, login, sessions/rotation/reuse, profile, password reset, throttling, admin, health, WebSocket, Redis resilience, error envelope) |
 | Backend Ruff lint / format    | clean / clean                |
 | Backend migrations check      | no missing migrations        |
 | Backend `check --deploy` (prod settings) | 1 warning: W021 HSTS preload (intentional until the domain is final) |

@@ -17,3 +17,19 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 ]
 
 WS_ALLOWED_ORIGINS = env.list("WS_ALLOWED_ORIGINS", default=["*"])
+
+# Development email goes to Mailpit (docker compose): read it at http://localhost:8025.
+# Nothing ever reaches a real mailbox. DEV_MAILER=console prints emails to this terminal.
+if env("DEV_MAILER", default="mailpit") == "console":
+    MAILERS = {"default": {"BACKEND": "apps.core.mail.ReadableConsoleEmailBackend"}}
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": env("MAILPIT_HOST", default="127.0.0.1"),
+                "port": env.int("MAILPIT_SMTP_PORT", default=1025),
+                "timeout": 5,
+            },
+        }
+    }
