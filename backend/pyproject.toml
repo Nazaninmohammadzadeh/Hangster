@@ -1,0 +1,67 @@
+[project]
+name = "hangster-backend"
+version = "0.1.0"
+description = "Hangster API, game engine and realtime (WebSocket) server."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django~=6.1.1",
+    "djangorestframework~=3.18.1",
+    # Channels 4.3.2 has no package code changes vs. main, whose CI tests Django 6.1.
+    "channels~=4.3.2",
+    "channels-redis~=4.3.0",
+    # >=4.2.2 required: fixes CVE-2026-44545 (unbounded WS message size) and CVE-2026-44546.
+    "daphne~=4.2.3",
+    "django-cors-headers~=4.9.0",
+    "django-environ~=0.14.0",
+    "psycopg[binary]~=3.3.6",
+    "redis~=8.1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest~=9.1.1",
+    "pytest-django~=4.14.0",
+    "pytest-asyncio~=1.4.0",
+    "ruff~=0.16.10",
+]
+
+[tool.uv]
+# This is an application, not an installable library.
+package = false
+# Never pick up Microsoft Store / conda interpreters; use uv-managed CPython.
+python-preference = "only-managed"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["apps", "config"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "-ra"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["**/migrations/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "DJ",  # flake8-django
+    "SIM", # flake8-simplify
+    "S",   # flake8-bandit (security)
+    "RUF", # ruff-specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]  # asserts and dummy passwords are fine in tests
+"config/settings/test.py" = ["S105"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
