@@ -1,0 +1,107 @@
+# Game engine — design
+
+Status: **design only**. Implementation starts in Phase 3 (solo scoring) and Phase 4–5 (live
+rooms). This document turns master plan §5–12 and §52–54 into concrete rules so every mode
+shares one engine.
+
+## Principles
+
+1. **Server-authoritative.** The backend owns state, timing, validation and scoring. Clients
+   render state and send intents (`answer.submit`), never results.
+2. **Time from the server clock only.** Each question stores `started_at` / `ends_at` (UTC).
+   An answer is valid iff it is received at or before `ends_at`. Clients render
+   `ends_at − (device_now + offset)`, with the offset estimated over the WebSocket.
+3. **Durable truth in PostgreSQL, fan-out through Redis.** Every state transition is committed
+   to the database first, then broadcast via the channel layer. A process restart or a
+   reconnecting client can always rebuild the current state from the database.
+4. **No `setTimeout` as truth.** Deadlines are data. A scheduler closes questions when their
+   deadline passes, and every read path re-checks deadlines, so a missed timer can delay a
+   broadcast but never accept a late answer.
+5. **One engine, many modes.** Modes plug in through a small interface; the lifecycle,
+   timing, persistence and broadcasting are shared.
+
+## Session state machine
+
+```
+LOBBY ──start (host, ≥ min players)──▶ COUNTDOWN ──▶ QUESTION_ACTIVE ──deadline or all answered──▶ QUESTION_ENDED
+  ▲                                                        ▲                                            │
+  │                                                        └────────────── next (host/auto) ── LEADERBOARD ◀┘
+  └─ (players join/leave)                                                         │ last question
+                                                                                  ▼
+                                                                              FINISHED
+```
+
+| State             | Allowed commands                         | Leaves when                          |
+| ----------------- | ---------------------------------------- | ------------------------------------ |
+| `LOBBY`           | join, leave, kick (host), start (host)   | host starts                          |
+| `COUNTDOWN`       | leave                                    | countdown deadline                   |
+| `QUESTION_ACTIVE` | answer (once per player), leave          | `ends_at` passed or everyone answered|
+| `QUESTION_ENDED`  | —                                        | results computed (immediate)         |
+| `LEADERBOARD`     | next (host) / auto-advance               | host or auto-advance deadline        |
+| `FINISHED`        | —                                        | terminal; room code released         |
+
+Transitions are performed by one service function that locks the session row
+(`SELECT … FOR UPDATE`), validates the current state, writes the new state and increments the
+session `seq`. Invalid transitions raise and change nothing.
+
+## Rooms
+
+- 6-digit numeric code, unique among *active* sessions (DB unique constraint on active codes;
+  retry on collision). Codes expire when the session finishes or times out.
+- `max_players` configurable per session (initially 2–20).
+- Host disconnect (initial rule, simplest reliable): the session keeps running; the host has a
+  grace period (e.g. 60 s) to reconnect. If they do not return, the session ends cleanly with
+  results so far. Host transfer can be added later.
+
+## Mode interface
+
+```python
+class GameMode(Protocol):
+    key: GameModeKey                       # registry enum, e.g. CLASSIC_QUIZ
+
+    def validate_configuration(self, config: ModeConfig, players: list[Player]) -> None: ...
+    def initialize_game(self, session: GameSession) -> None: ...
+    def build_question_payload(self, question: GameQuestion, player: Player) -> dict: ...
+    def validate_answer(self, question: GameQuestion, player: Player, answer: dict) -> ValidAnswer: ...
+    def score_answer(self, question: GameQuestion, answer: PlayerAnswer) -> int: ...
+    def finish_question(self, question: GameQuestion) -> QuestionResult: ...
+    def produce_results(self, session: GameSession) -> GameResult: ...
+```
+
+Modes are registered in a single registry keyed by an enum — no free-form strings:
+
+| Key                 | Phase | Correct answer? | Result shape                         |
+| ------------------- | ----- | --------------- | ------------------------------------ |
+| `CLASSIC_QUIZ`      | 3–5   | yes             | correct option, points, leaderboard  |
+| `TRUE_FALSE`        | 5     | yes             | as classic                           |
+| `THIS_OR_THAT`      | 6     | no              | vote distribution (%)                |
+| `WOULD_YOU_RATHER`  | 7     | no              | vote distribution (%)                |
+| `MOST_LIKELY_TO`    | 8     | no              | votes per player (optionally anonymous) |
+| `WHO_KNOWS_ME`      | 9     | target's answer | matches with target, points          |
+| `COUPLE_MATCH`      | 10    | partner's answer| match rate per pair                  |
+
+The frontend renders by `mode` + `mode_config` received from the backend; it contains no
+scoring rules.
+
+## Scoring (classic quiz, initial)
+
+`points = correct × (base_points × (0.5 + 0.5 × remaining_fraction))`, rounded, where
+`remaining_fraction = time_left / time_limit` measured on the server at receipt. Base points and
+the speed weight are per-question/per-mode configuration. Social modes score 0 or use their own
+rule (e.g. Who Knows Me: fixed points per correct guess).
+
+## Answer validation (every mode)
+
+1. Player belongs to the session and is connected with a valid credential.
+2. Session is `QUESTION_ACTIVE` and `question_id` is the current question.
+3. Server receipt time ≤ `ends_at`.
+4. Player has not answered this question (DB unique constraint `(question, player)` — the
+   constraint, not a read-then-write check, guarantees no duplicates under concurrency).
+5. Mode-specific validation (option belongs to question, voted player is in the session, …).
+6. Persist, then score, then broadcast what the mode allows (no answer contents before the end).
+
+## Reconnect
+
+Client reconnects with session id + credential → server replies `game.state_sync` built from
+the database (state, current question with `ends_at`, own answer if any, scores, `last_seq`).
+Clients replace their state with it; events with `seq ≤ last_seq` are ignored.
