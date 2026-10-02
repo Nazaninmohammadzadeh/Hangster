@@ -43,3 +43,6 @@ specification; [`docs/decisions.md`](docs/decisions.md) records where we refined
 - Windows 11; repository path contains a space (`C:\Users\ZH PC\Hangster`) — quote paths.
 - A native PostgreSQL occupies 5432, so Docker PostgreSQL is on 5433.
 - The Wi-Fi profile is "Public"; Python/Node must be allowed on public networks for phones.
+- Windows Firewall rules are per executable path; each Python/Node path needs its own "Allow"
+  (Private and Public) for phones to connect. Never change firewall settings on the user's
+  behalf — give them the steps.

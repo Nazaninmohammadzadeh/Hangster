@@ -31,7 +31,7 @@ changed (`ipconfig` → Wi-Fi → IPv4).
 | Expected result | migrate prints `No migrations to apply.` (or applies them without error); runserver logs `Listening on TCP address 0.0.0.0:8000`; no tracebacks |
 | Actual result | |
 | Pass/Fail | |
-| Notes | |
+| Notes | If the firewall prompt was dismissed, Windows blocks phones from port 8000 — fix via README → Troubleshooting ("Allow an app through firewall", tick Private and Public) |
 
 ### MT-INFRA-003 — Health endpoint: database, Redis, channel layer
 

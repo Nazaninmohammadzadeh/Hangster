@@ -91,7 +91,11 @@ Details: [`docs/testing.md`](docs/testing.md).
 ## Troubleshooting
 
 - **Phone can't reach the backend** — same Wi-Fi? Allow Python/Node in the Windows firewall
-  prompt. Some routers isolate Wi-Fi clients ("AP isolation"); then use USB:
+  prompt. If the prompt was dismissed, Windows created a *Block* rule: open Windows Security →
+  Firewall & network protection → *Allow an app through firewall* → Change settings → tick
+  both Private and Public for the `python.exe` whose path is
+  `…\AppData\Roaming\uv\python\cpython-3.13.3-…\python.exe`. Some routers isolate Wi-Fi clients
+  ("AP isolation"); then use USB:
   `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8000 tcp:8000` and set
   `EXPO_PUBLIC_API_URL=http://localhost:8000` in `apps/mobile/.env`.
 - **Expo Go says the project's SDK is incompatible** — connect the phone by USB and press `a`
