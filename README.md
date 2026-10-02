@@ -3,7 +3,7 @@
 A worldwide social quiz and party-game platform: quiz night, party games, friend quizzes and
 couple games in one place. Create a room, share a 6-digit code, play together.
 
-> **Status: Phase 1 — auth + profile (awaiting manual test gate).** Phase 0 (foundation) passed.
+> **Status: Phase 2 — quiz catalog + discovery (in progress).** Phases 0–1 accepted.
 > The product specification is [`docs/master-plan.md`](docs/master-plan.md); phases are
 > completed one at a time and each ends at a manual test gate
 > ([`docs/manual-test-checklist.md`](docs/manual-test-checklist.md)).
