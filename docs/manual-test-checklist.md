@@ -426,9 +426,9 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 
 | Field | Value |
 | --- | --- |
-| Tested by / date |  |
-| Overall |  |
-| Open issues |  |
+| Tested by / date | Agent: automated suites + Expo web preview against the real backend, 2026-10-03 |
+| Overall | DEFERRED — the product owner chose (2026-10-03) to continue with Phase 3 and run the Phase 2 manual tests later, together with the Phase 3 gate. `phase-2/catalog` stays unmerged until then; `phase-3/solo-quiz` builds on it |
+| Open issues | Manual tests MT-DISCOVER-001…007 and the carried regression items not run yet |
 
 ## Planned test IDs (later phases)
 
