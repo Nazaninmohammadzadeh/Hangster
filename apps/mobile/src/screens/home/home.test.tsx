@@ -1,6 +1,6 @@
 import '@/i18n';
 
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { catalogApi, type DiscoverFeed } from '@/lib/api/catalog';
 import { geography, party, quizCard } from '@/lib/api/catalog-fixtures';
@@ -11,8 +11,15 @@ import { renderWithQuery } from '@/lib/test-utils';
 import { Home } from './index';
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
+/** The screen's latest focus callback: calling it simulates coming back to the tab. */
+const mockFocus: { effect: (() => void) | null } = { effect: null };
 
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => void) => {
+    mockFocus.effect = effect;
+  },
+}));
 jest.mock('@/components/system-status', () => ({ SystemStatus: () => null }));
 jest.mock(
   'react-native-safe-area-context',
@@ -112,6 +119,24 @@ describe('Home', () => {
 
     expect(await screen.findByText(/^Couldn't refresh\./)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Featured' })).toBeOnTheScreen();
+  });
+
+  it('reloads out-of-date shelves when the tab comes back into view', async () => {
+    const archived = { ...feed, featured: [], new: [partyGame] }; // World Capitals was archived
+    discover.mockResolvedValueOnce(feed).mockResolvedValueOnce(archived);
+    await renderWithQuery(<Home />);
+    expect(
+      (await screen.findAllByRole('button', { name: /^World Capitals,/ })).length,
+    ).toBeGreaterThan(0);
+
+    await act(async () => {
+      mockFocus.effect?.(); // back on the Home tab; test data is always stale
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^World Capitals,/ })).not.toBeOnTheScreen(),
+    );
+    expect(discover).toHaveBeenCalledTimes(2);
   });
 
   it('says so when there is nothing to play yet', async () => {

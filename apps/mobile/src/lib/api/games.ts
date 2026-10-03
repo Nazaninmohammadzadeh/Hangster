@@ -12,7 +12,9 @@ import { serverClock } from '@/lib/games/server-clock';
 import type { CategoryRef, GameMode, Page, QuizCover } from './catalog';
 import { apiRequest, type ApiRequestOptions } from './client';
 
-export type GameStateName = 'question_active' | 'question_ended' | 'finished' | 'abandoned';
+/** `abandoned`: the player quit; `cancelled`: ended because the quiz was removed meanwhile. */
+export type GameStateName =
+  'question_active' | 'question_ended' | 'finished' | 'abandoned' | 'cancelled';
 export type Outcome = 'correct' | 'wrong' | 'timeout';
 
 export type GameOption = { id: string; text: string };

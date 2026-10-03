@@ -13,6 +13,7 @@ const mockRouter = { push: jest.fn(), setParams: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
+  useFocusEffect: () => {},
 }));
 jest.mock(
   'react-native-safe-area-context',

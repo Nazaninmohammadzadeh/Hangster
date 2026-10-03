@@ -13,6 +13,7 @@ const mockScreenOptions = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useFocusEffect: () => {},
   Stack: {
     Screen: ({ options }: { options: unknown }) => {
       mockScreenOptions(options);

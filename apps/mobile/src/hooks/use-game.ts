@@ -22,7 +22,7 @@ function newest(current: GameState | undefined, incoming: GameState): GameState 
 
 /** A game that is over no longer needs "Continue playing"; a finished one joins the history. */
 function followUp(queryClient: QueryClient, state: GameState): void {
-  if (state.state === 'finished' || state.state === 'abandoned') {
+  if (state.state === 'finished' || state.state === 'abandoned' || state.state === 'cancelled') {
     void clearActiveGame(state.id);
   }
   if (state.state === 'finished') {

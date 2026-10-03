@@ -10,7 +10,7 @@ import { SearchField } from '@/components/search-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useCategories } from '@/hooks/use-catalog';
+import { useCategories, useRefreshCatalogOnFocus } from '@/hooks/use-catalog';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { GAME_MODES, QUIZ_ORDERINGS, type GameMode, type QuizOrdering } from '@/lib/api/catalog';
 import { categoryLabel, modeLabel } from '@/lib/catalog-labels';
@@ -28,6 +28,7 @@ export function Discover() {
   const [ordering, setOrdering] = useState<QuizOrdering>('trending');
   const query = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
   const categories = useCategories();
+  useRefreshCatalogOnFocus();
 
   // Home's search bar opens this tab with ?focus=search.
   useEffect(() => {

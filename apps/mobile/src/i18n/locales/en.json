@@ -118,6 +118,7 @@
     "correctAnswer": "Correct: {{answer}}",
     "noAnswer": "No answer",
     "abandoned": "You quit this game.",
+    "cancelled": "This quiz is no longer available, so the game was ended.",
     "unavailable": {
       "title": "Game not available",
       "description": "It was started on another device or has ended."

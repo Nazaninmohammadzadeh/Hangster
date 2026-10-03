@@ -28,7 +28,7 @@ import {
   Radius,
   Spacing,
 } from '@/constants/theme';
-import { useDiscoverFeed } from '@/hooks/use-catalog';
+import { useDiscoverFeed, useRefreshCatalogOnFocus } from '@/hooks/use-catalog';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiscoverFeed, QuizCard } from '@/lib/api/catalog';
 import { useAuthStore } from '@/lib/auth/auth-store';
@@ -41,6 +41,7 @@ export function Home() {
   const theme = useTheme();
   const user = useAuthStore((state) => state.user);
   const feed = useDiscoverFeed();
+  useRefreshCatalogOnFocus();
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +11,7 @@ import { QuizCoverArt } from '@/components/quiz/quiz-cover-art';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
-import { useQuiz } from '@/hooks/use-catalog';
+import { catalogKeys, useForgetQuizWhenGone, useQuiz } from '@/hooks/use-catalog';
 import { useStartSoloGame } from '@/hooks/use-game';
 import { useTheme } from '@/hooks/use-theme';
 import type { QuizDetail } from '@/lib/api/catalog';
@@ -25,6 +26,7 @@ export function QuizScreen({ slug }: { slug: string }) {
   const quiz = useQuiz(slug);
   // Gone (removed, hidden or made private) even if an older copy is still cached.
   const gone = quiz.error instanceof ApiError && quiz.error.status === 404;
+  useForgetQuizWhenGone(slug, gone);
 
   // Otherwise a quiz already on screen stays there if a background refresh fails.
   if (!quiz.data || gone) {
@@ -173,6 +175,7 @@ function PlaySolo({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const signedIn = useAuthStore((state) => state.status === 'signedIn');
+  const queryClient = useQueryClient();
   const start = useStartSoloGame();
 
   const play = () =>
@@ -180,6 +183,12 @@ function PlaySolo({ slug }: { slug: string }) {
       { quizSlug: slug, signedIn },
       {
         onSuccess: ({ game }) => router.push({ pathname: '/play/[id]', params: { id: game.id } }),
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 404) {
+            // Removed since this page loaded: reload it, which shows "Quiz not found".
+            void queryClient.invalidateQueries({ queryKey: catalogKeys.quiz(slug) });
+          }
+        },
       },
     );
 

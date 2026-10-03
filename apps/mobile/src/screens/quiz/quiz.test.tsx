@@ -1,9 +1,11 @@
 import '@/i18n';
 
+import type { InfiniteData } from '@tanstack/react-query';
 import { act, screen, userEvent } from '@testing-library/react-native';
 
-import { catalogApi } from '@/lib/api/catalog';
-import { quizDetail } from '@/lib/api/catalog-fixtures';
+import { catalogKeys } from '@/hooks/use-catalog';
+import { catalogApi, type DiscoverFeed, type Page, type QuizCard } from '@/lib/api/catalog';
+import { page, quizCard, quizDetail } from '@/lib/api/catalog-fixtures';
 import { ApiError, NetworkError } from '@/lib/api/client';
 import { gamesApi } from '@/lib/api/games';
 import { activeGame } from '@/lib/api/games-fixtures';
@@ -90,7 +92,7 @@ describe('QuizScreen', () => {
     expect(screen.queryByText(/^Can't reach Hangster/)).not.toBeOnTheScreen();
   });
 
-  it('shows not found when an open quiz is removed meanwhile', async () => {
+  it('shows not found when an open quiz is removed, and drops it from every list', async () => {
     getQuiz
       .mockResolvedValueOnce(quizDetail())
       .mockRejectedValueOnce(
@@ -98,14 +100,35 @@ describe('QuizScreen', () => {
       );
     const { queryClient } = await renderWithQuery(<QuizScreen slug="world-capitals" />);
     expect(await screen.findByRole('header', { name: 'World Capitals' })).toBeOnTheScreen();
+    // Shelves and a search result loaded earlier still list the quiz.
+    const other = quizCard({ slug: 'movie-night-trivia', title: 'Movie Night Trivia' });
+    queryClient.setQueryData<DiscoverFeed>(catalogKeys.discover(), {
+      featured: [quizCard(), other],
+      party: [],
+      trending: [quizCard()],
+      new: [other, quizCard()],
+      categories: [],
+    });
+    queryClient.setQueryData(catalogKeys.quizzes({ q: 'capital' }), {
+      pageParams: [1],
+      pages: [page([quizCard()])],
+    });
 
     await act(async () => {
-      await queryClient.refetchQueries();
+      await queryClient.refetchQueries({ queryKey: catalogKeys.quiz('world-capitals') });
       await new Promise((resolve) => setTimeout(resolve, 0)); // TanStack notifies on the next tick
     });
 
     expect(screen.getByRole('header', { name: 'Quiz not found' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Play solo' })).not.toBeOnTheScreen();
+    const feed = queryClient.getQueryData<DiscoverFeed>(catalogKeys.discover());
+    expect(feed?.featured.map((quiz) => quiz.slug)).toEqual(['movie-night-trivia']);
+    expect(feed?.trending).toEqual([]);
+    expect(feed?.new.map((quiz) => quiz.slug)).toEqual(['movie-night-trivia']);
+    const search = queryClient.getQueryData<InfiniteData<Page<QuizCard>>>(
+      catalogKeys.quizzes({ q: 'capital' }),
+    );
+    expect(search?.pages[0].results).toEqual([]);
   });
 
   it('starts a solo game and opens it', async () => {

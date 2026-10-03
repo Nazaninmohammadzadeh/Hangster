@@ -233,6 +233,18 @@ describe('PlayScreen', () => {
     expect(api.state).toHaveBeenCalledWith('old', { kind: 'account' }, expect.anything());
   });
 
+  it('explains a game ended because its quiz was removed, and forgets it', async () => {
+    api.state.mockResolvedValue({ ...activeGame(), state: 'cancelled', seq: 5, question: null });
+    await renderWithQuery(<PlayScreen id="g1" />);
+
+    expect(
+      await screen.findByRole('header', {
+        name: 'This quiz is no longer available, so the game was ended.',
+      }),
+    ).toBeOnTheScreen();
+    expect(useActiveGameStore.getState().game).toBeNull(); // no more "Continue playing"
+  });
+
   it("says so when this device can't open the game", async () => {
     __resetActiveGameForTests();
     await renderWithQuery(<PlayScreen id="someone-elses" />);

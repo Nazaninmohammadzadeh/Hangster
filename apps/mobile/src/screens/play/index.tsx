@@ -102,8 +102,8 @@ function GameView({
   if (game.state === 'finished') {
     return <Finished game={game} onLeave={onLeave} />;
   }
-  if (game.state === 'abandoned') {
-    return <Abandoned onLeave={onLeave} />;
+  if (game.state === 'abandoned' || game.state === 'cancelled') {
+    return <Ended reason={game.state} onLeave={onLeave} />;
   }
   if (!credential || !game.question) {
     return <Unavailable onLeave={onLeave} />;
@@ -290,13 +290,14 @@ function Finished({ game, onLeave }: { game: GameState; onLeave: () => void }) {
   );
 }
 
-function Abandoned({ onLeave }: { onLeave: () => void }) {
+/** The game is over without a result: the player quit, or the quiz was removed meanwhile. */
+function Ended({ reason, onLeave }: { reason: 'abandoned' | 'cancelled'; onLeave: () => void }) {
   const { t } = useTranslation();
 
   return (
     <Centered>
       <ThemedText type="subtitle" accessibilityRole="header" style={styles.center}>
-        {t('play.abandoned')}
+        {reason === 'cancelled' ? t('play.cancelled') : t('play.abandoned')}
       </ThemedText>
       <Button label={t('play.done')} onPress={onLeave} />
     </Centered>

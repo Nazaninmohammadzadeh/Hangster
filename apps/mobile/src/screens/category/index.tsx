@@ -9,7 +9,7 @@ import { QuizResults } from '@/components/quiz/quiz-results';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
-import { useCategories } from '@/hooks/use-catalog';
+import { useCategories, useRefreshCatalogOnFocus } from '@/hooks/use-catalog';
 import { QUIZ_ORDERINGS, type QuizOrdering } from '@/lib/api/catalog';
 import { categoryLabel } from '@/lib/catalog-labels';
 
@@ -18,6 +18,7 @@ export function CategoryScreen({ slug }: { slug: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const categories = useCategories();
+  useRefreshCatalogOnFocus();
   const category = categories.data?.find((item) => item.slug === slug);
   const [ordering, setOrdering] = useState<QuizOrdering>('trending');
   const title = category ? categoryLabel(t, category) : '';
