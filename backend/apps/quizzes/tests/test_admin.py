@@ -40,3 +40,16 @@ def test_archive_action_hides_the_quiz(admin_client, api_client):
     admin_client.post(QUIZ_ADMIN, {"action": "archive", "_selected_action": [str(quiz.pk)]})
 
     assert api_client.get("/api/quizzes/retired/").status_code == 404
+
+
+def test_an_archived_quiz_can_be_published_again(admin_client, api_client):
+    quiz = make_quiz(slug="comeback")
+    selected = {"_selected_action": [str(quiz.pk)]}
+    admin_client.post(QUIZ_ADMIN, {"action": "archive", **selected})
+
+    admin_client.post(QUIZ_ADMIN, {"action": "validate_and_publish", **selected})
+
+    assert api_client.get("/api/quizzes/comeback/").status_code == 200
+    assert "comeback" in [
+        item["slug"] for item in api_client.get("/api/quizzes/").json()["results"]
+    ]

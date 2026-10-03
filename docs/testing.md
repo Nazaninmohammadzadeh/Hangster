@@ -47,10 +47,10 @@ when both pass (master plan §69). Manual tests live in
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
-| Backend pytest                | 222 passed (Phase 2: 186) — new: speed scoring and rounding, answers hidden until a question ends, guest and account starts, solo-playable and published-only rules, rate limit, snapshot isolation from quiz edits, correct/wrong/duplicate/invalid/late answers, network grace, lazy timeout on read, idempotent next, whole game with summary and play count, Trending after a finished game, quitting, 404 for foreign games and tokens, history, admin, query bound for state reads |
+| Backend pytest                | 223 passed (Phase 2: 186) — new: speed scoring and rounding, answers hidden until a question ends, guest and account starts, solo-playable and published-only rules, rate limit, snapshot isolation from quiz edits, correct/wrong/duplicate/invalid/late answers, network grace, lazy timeout on read, idempotent next, whole game with summary and play count, Trending after a finished game, quitting, 404 for foreign games and tokens, history, admin, query bound for state reads |
 | Backend Ruff lint / format    | clean / clean                |
 | Backend migrations check      | no missing migrations        |
-| Mobile Jest                   | 121 passed (24 suites; Phase 2: 93) — new: server clock estimation, games API credentials, active game storage (incl. a load/start race), play screen (answer → result → next, wrong answer, time up with server verdict, retry after a network error, too-late answer, summary and play again, quit, history game via account, unavailable game), quiz page start/error, Games tab (guest, history, empty, continue), no retry after a timeout, content kept when a refresh fails |
+| Mobile Jest                   | 122 passed (24 suites; Phase 2: 93) — new: server clock estimation, games API credentials, active game storage (incl. a load/start race), play screen (answer → result → next, wrong answer, time up with server verdict, retry after a network error, too-late answer, summary and play again, quit, history game via account, unavailable game), quiz page start/error, Games tab (guest, history, empty, continue), no retry after a timeout, content kept when a refresh fails |
 | Mobile ESLint / Prettier / tsc | clean / clean / clean       |
 | Mobile `expo export -p android` | bundle built (Hermes)      |
 | Web ESLint / tsc / Playwright | clean / clean / 20 passed (no web changes in Phase 3) |

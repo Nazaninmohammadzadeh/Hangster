@@ -23,15 +23,17 @@ export function QuizScreen({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const quiz = useQuiz(slug);
+  // Gone (removed, hidden or made private) even if an older copy is still cached.
+  const gone = quiz.error instanceof ApiError && quiz.error.status === 404;
 
-  // A quiz already on screen stays there if a background refresh fails.
-  if (!quiz.data) {
+  // Otherwise a quiz already on screen stays there if a background refresh fails.
+  if (!quiz.data || gone) {
     return (
       <ThemedView style={styles.centered}>
-        {!quiz.isError ? (
-          <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
-        ) : quiz.error instanceof ApiError && quiz.error.status === 404 ? (
+        {gone ? (
           <NotFound />
+        ) : !quiz.isError ? (
+          <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
         ) : (
           <LoadError error={quiz.error} onRetry={() => void quiz.refetch()} />
         )}

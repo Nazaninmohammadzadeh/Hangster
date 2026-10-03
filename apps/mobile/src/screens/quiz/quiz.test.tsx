@@ -90,6 +90,24 @@ describe('QuizScreen', () => {
     expect(screen.queryByText(/^Can't reach Hangster/)).not.toBeOnTheScreen();
   });
 
+  it('shows not found when an open quiz is removed meanwhile', async () => {
+    getQuiz
+      .mockResolvedValueOnce(quizDetail())
+      .mockRejectedValueOnce(
+        new ApiError(404, { error: { code: 'not_found', message: 'Not found.' } }),
+      );
+    const { queryClient } = await renderWithQuery(<QuizScreen slug="world-capitals" />);
+    expect(await screen.findByRole('header', { name: 'World Capitals' })).toBeOnTheScreen();
+
+    await act(async () => {
+      await queryClient.refetchQueries();
+      await new Promise((resolve) => setTimeout(resolve, 0)); // TanStack notifies on the next tick
+    });
+
+    expect(screen.getByRole('header', { name: 'Quiz not found' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Play solo' })).not.toBeOnTheScreen();
+  });
+
   it('starts a solo game and opens it', async () => {
     getQuiz.mockResolvedValue(quizDetail());
     startSolo.mockResolvedValue({ player_token: 'token', game: activeGame({ id: 'g7' }) });

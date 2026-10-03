@@ -401,8 +401,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 
 | Field | Value |
 | --- | --- |
-| Preconditions | A superuser (`uv run python manage.py createsuperuser` in `backend/`) |
-| Steps | 1. http://localhost:8000/admin/ → **Quizzes** → tick *World Capitals* → action **Archive (hide everywhere)** 2. On the phone pull Home to refresh, search `capital`, open the quiz from a still-open screen 3. Admin → open World Capitals → set *Status* to *Draft* → save → tick it → **Validate and publish** |
+| Preconditions | A superuser (this PC already has `Nazanin-mhz`; forgotten password: `uv run python manage.py changepassword Nazanin-mhz` in `backend/`; a new one: `uv run python manage.py createsuperuser`) |
+| Steps | 1. http://localhost:8000/admin/ → **Quizzes** → tick *World Capitals* → action **Archive (hide everywhere)** → **Go** 2. On the phone pull Home to refresh, search `capital`, open the quiz from a still-open screen 3. Admin → tick World Capitals again → **Validate and publish** → **Go** |
 | Expected result | 2. World Capitals is gone from Home and search; opening it shows *Quiz not found* 3. *Published World Capitals.* message; it is back in the app after a refresh |
 | Actual result |  |
 | Pass/Fail |  |
