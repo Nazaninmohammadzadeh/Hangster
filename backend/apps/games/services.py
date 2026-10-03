@@ -193,6 +193,19 @@ def abandon(session_id: UUID) -> None:
     session.save(update_fields=["state", "finished_at", "seq", "updated_at"])
 
 
+def cancel_unfinished_games(quiz_ids: list[UUID]) -> int:
+    """The quizzes were removed: their running games end (finished ones stay in history)."""
+    return GameSession.objects.filter(
+        quiz_id__in=quiz_ids,
+        state__in=[State.QUESTION_ACTIVE, State.QUESTION_ENDED],
+    ).update(
+        state=State.CANCELLED,
+        finished_at=clock.utc_now(),
+        seq=F("seq") + 1,
+        updated_at=clock.utc_now(),
+    )
+
+
 def current_question(session: GameSession) -> GameQuestion:
     return session.questions.get(number=session.current_number)
 

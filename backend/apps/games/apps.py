@@ -7,3 +7,6 @@ class GamesConfig(AppConfig):
     name = "apps.games"
     label = "games"
     verbose_name = "Games"
+
+    def ready(self) -> None:
+        from apps.games import receivers  # noqa: F401 (connects the signal receivers)

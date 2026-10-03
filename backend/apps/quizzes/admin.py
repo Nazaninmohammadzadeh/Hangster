@@ -1,7 +1,13 @@
 from django.contrib import admin, messages
+from django.db import transaction
 
 from apps.quizzes.models import Category, Option, Question, Quiz
-from apps.quizzes.services import QuizValidationError, publish_quiz
+from apps.quizzes.services import (
+    QuizValidationError,
+    announce_removed,
+    archive_quizzes,
+    publish_quiz,
+)
 
 
 @admin.register(Category)
@@ -54,8 +60,19 @@ class QuizAdmin(admin.ModelAdmin):
 
     @admin.action(description="Archive (hide everywhere)")
     def archive(self, request, queryset):
-        count = queryset.update(status=Quiz.Status.ARCHIVED)
-        self.message_user(request, f"Archived {count} quiz(zes).", messages.SUCCESS)
+        count = archive_quizzes(queryset.values_list("pk", flat=True))
+        self.message_user(
+            request,
+            f"Archived {count} quiz(zes); their unfinished games were ended.",
+            messages.SUCCESS,
+        )
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # Taken back from published by editing the status field: same effect as archiving.
+        if change and "status" in form.changed_data and obj.status != Quiz.Status.PUBLISHED:
+            announce_removed([obj.pk])
 
 
 class OptionInline(admin.TabularInline):

@@ -25,7 +25,10 @@ class GameSession(TimeStampedModel):
         QUESTION_ACTIVE = "question_active", "Question active"
         QUESTION_ENDED = "question_ended", "Question ended"
         FINISHED = "finished", "Finished"
+        #: The player quit.
         ABANDONED = "abandoned", "Abandoned"
+        #: Ended by the platform: the quiz was removed (archived) while the game was running.
+        CANCELLED = "cancelled", "Cancelled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     kind = models.CharField(max_length=16, choices=Kind.choices)
@@ -54,7 +57,7 @@ class GameSession(TimeStampedModel):
 
     @property
     def is_over(self) -> bool:
-        return self.state in (self.State.FINISHED, self.State.ABANDONED)
+        return self.state in (self.State.FINISHED, self.State.ABANDONED, self.State.CANCELLED)
 
 
 class GamePlayer(TimeStampedModel):

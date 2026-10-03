@@ -1,7 +1,11 @@
+from collections.abc import Iterable
+from uuid import UUID
+
 from django.db import transaction
 from django.utils import timezone
 
 from apps.quizzes.models import Quiz
+from apps.quizzes.signals import quizzes_removed
 from apps.quizzes.validation import Problem, validate_quiz
 
 
@@ -28,3 +32,19 @@ def publish_quiz(quiz: Quiz, *, visibility: str | None = None) -> Quiz:
         update_fields=["question_count", "status", "visibility", "published_at", "updated_at"]
     )
     return quiz
+
+
+@transaction.atomic
+def archive_quizzes(quiz_ids: Iterable[UUID]) -> int:
+    """Hide quizzes everywhere: no listing, no link, no new games, unfinished games end."""
+    ids = list(quiz_ids)
+    count = Quiz.objects.filter(pk__in=ids).update(
+        status=Quiz.Status.ARCHIVED, updated_at=timezone.now()
+    )
+    announce_removed(ids)
+    return count
+
+
+def announce_removed(quiz_ids: Iterable[UUID]) -> None:
+    """Tell other apps (games) — in the caller's transaction, so both changes land together."""
+    quizzes_removed.send(sender=Quiz, quiz_ids=list(quiz_ids))
