@@ -322,3 +322,20 @@ Popular) only when it is completed; abandoned games don't count.
 
 **Consequences.** Fast and correct beats slow and correct, but correctness always dominates;
 popularity signals reflect people who actually played a quiz to the end.
+
+## ADR-0029 — A removed quiz disappears everywhere
+
+**Context.** Archiving World Capitals in the admin hid it on the server at once, but the phone
+kept showing it on Home until a pull-to-refresh (tabs stay mounted, so nothing reloaded them),
+and a game of it in progress could still be continued.
+
+**Decision.** Server: removing a quiz (admin *Archive*, or its status taken back from
+published) sends the catalog signal `quizzes_removed`; the games app ends that quiz's unfinished
+games as `cancelled` in the same transaction (the catalog never imports games). Client: catalog
+screens refetch out-of-date data (older than 30 s) whenever they come into view, and the moment
+any request finds a quiz gone (404), it is removed from every cached shelf and list and those
+are reloaded. Finished games stay in the player's history.
+
+**Consequences.** A removed quiz vanishes as soon as the app touches the server again; an app
+left open on Home without any interaction keeps its last view until refreshed (live push
+invalidation can come with realtime features).

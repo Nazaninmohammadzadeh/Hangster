@@ -105,7 +105,7 @@ are **never** part of these responses; they reach clients only through gameplay 
 **Visibility.** Listed = `published` + `public` + active category. `unlisted` quizzes open by
 their link (slug) but never appear in lists. `private`, `draft` and `archived` quizzes are visible
 to their author only (send the access token); everyone else gets `404 not_found`, so their
-existence is not revealed.
+existence is not revealed. Archiving a quiz (or taking it back to draft) in the admin also ends its unfinished games (`cancelled`, see Games).
 
 **Discover sections** (up to 10 each): `featured` (newest first), `party` (social modes:
 this or that, would you rather, most likely to, who knows me, couple match), `trending` (only
@@ -231,6 +231,7 @@ Rate limits per client: start 30/min (`THROTTLE_GAME_START`), other game request
   `ends_at − (device time + offset)`. The device clock is never the authority.
 - `question_ended` adds `result`: `{outcome: "correct" | "wrong" | "timeout", selected_option,
   correct_option, points, explanation}`. Correct answers and explanations appear only here.
+- `abandoned` (the player quit) and `cancelled` (the quiz was removed while the game was running) have no `question`, `result` or `summary`; every action answers `game_over`.
 - `finished` has `question: null` and `summary`: `{score, correct_count, question_count,
   duration_seconds, questions: [{number, text, options, outcome, selected_option,
   correct_option, points, explanation}]}`.

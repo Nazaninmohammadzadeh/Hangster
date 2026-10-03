@@ -41,6 +41,7 @@ start ─▶ QUESTION_ACTIVE ──answer / deadline──▶ QUESTION_ENDED ─
                                                      │ last question
                                                      ▼
                        (quit at any time) ─▶ ABANDONED     FINISHED
+               (quiz archived meanwhile) ─▶ CANCELLED
 ```
 
 - Every transition locks the session row (`select_for_update`), checks the state, writes the
@@ -53,6 +54,7 @@ start ─▶ QUESTION_ACTIVE ──answer / deadline──▶ QUESTION_ENDED ─
   duplicate becomes `already_answered`.
 - `next {after: n}` advances only from question `n`: retries are harmless.
 - Finishing increments the quiz's `play_count` (abandoned games don't).
+- Removing a quiz (admin *Archive*, or status taken back from published) sends the catalog signal `quizzes_removed`; games ends that quiz's unfinished sessions as `CANCELLED` in the same transaction. Finished games stay in the history.
 - The mobile client renders `ends_at` with an estimated server-clock offset; when its countdown
   reaches zero it locks the options and asks the server, which decides.
 

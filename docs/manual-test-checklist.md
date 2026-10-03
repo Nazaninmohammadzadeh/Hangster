@@ -403,7 +403,7 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | --- | --- |
 | Preconditions | A superuser (this PC already has `Nazanin-mhz`; forgotten password: `uv run python manage.py changepassword Nazanin-mhz` in `backend/`; a new one: `uv run python manage.py createsuperuser`) |
 | Steps | 1. http://localhost:8000/admin/ → **Quizzes** → tick *World Capitals* → action **Archive (hide everywhere)** → **Go** 2. On the phone pull Home to refresh, search `capital`, open the quiz from a still-open screen 3. Admin → tick World Capitals again → **Validate and publish** → **Go** |
-| Expected result | 2. World Capitals is gone from Home and search; opening it shows *Quiz not found* 3. *Published World Capitals.* message; it is back in the app after a refresh |
+| Expected result | 2. Search finds nothing; opening it shows *Quiz not found*, and from then on it is gone from every shelf and list. Home drops it too on pull-to-refresh or when you come back to the tab (after 30 s). A game of it in progress ends: *This quiz is no longer available, so the game was ended.*, and *Continue playing* disappears 3. *Published World Capitals.* message; it is back in the app after a refresh |
 | Actual result |  |
 | Pass/Fail |  |
 | Notes | Validate-and-publish refuses invalid quizzes with the reason (e.g. *Add at least 3 questions.*) |
