@@ -24,17 +24,13 @@ export function QuizScreen({ slug }: { slug: string }) {
   const theme = useTheme();
   const quiz = useQuiz(slug);
 
-  if (quiz.isPending) {
+  // A quiz already on screen stays there if a background refresh fails.
+  if (!quiz.data) {
     return (
       <ThemedView style={styles.centered}>
-        <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
-      </ThemedView>
-    );
-  }
-  if (quiz.isError) {
-    return (
-      <ThemedView style={styles.centered}>
-        {quiz.error instanceof ApiError && quiz.error.status === 404 ? (
+        {!quiz.isError ? (
+          <ActivityIndicator color={theme.primary} accessibilityLabel={t('common.loading')} />
+        ) : quiz.error instanceof ApiError && quiz.error.status === 404 ? (
           <NotFound />
         ) : (
           <LoadError error={quiz.error} onRetry={() => void quiz.refetch()} />

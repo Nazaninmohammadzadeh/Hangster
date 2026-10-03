@@ -1,6 +1,6 @@
 import '@/i18n';
 
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 
 import { catalogApi, type DiscoverFeed } from '@/lib/api/catalog';
 import { geography, party, quizCard } from '@/lib/api/catalog-fixtures';
@@ -99,6 +99,19 @@ describe('Home', () => {
     await user.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('header', { name: 'Featured' })).toBeOnTheScreen();
+  });
+
+  it('keeps the shelves on screen when a refresh fails', async () => {
+    discover.mockResolvedValueOnce(feed).mockRejectedValueOnce(new NetworkError('offline'));
+    const { queryClient } = await renderWithQuery(<Home />);
+    expect(await screen.findByRole('header', { name: 'Featured' })).toBeOnTheScreen();
+
+    await act(async () => {
+      await queryClient.refetchQueries(); // what pull-to-refresh does
+    });
+
+    expect(await screen.findByText(/^Couldn't refresh\./)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Featured' })).toBeOnTheScreen();
   });
 
   it('says so when there is nothing to play yet', async () => {

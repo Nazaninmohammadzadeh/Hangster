@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card } from '@/components/card';
 import { ContinueGameCard } from '@/components/continue-game-card';
 import { LoadError } from '@/components/load-error';
+import { Notice } from '@/components/notice';
 import { CategoryTile } from '@/components/quiz/category-tile';
 import { QuizShelfCard } from '@/components/quiz/quiz-shelf-card';
 import { SystemStatus } from '@/components/system-status';
@@ -89,12 +90,16 @@ export function Home() {
             <ThemedText themeColor="textSecondary">🔍 {t('home.search')}</ThemedText>
           </Pressable>
 
-          {feed.isPending ? (
-            <ActivityIndicator color={theme.primary} style={styles.loader} />
+          {feed.data ? (
+            <>
+              {/* A failed refresh keeps what was already loaded on screen. */}
+              {feed.isError ? <Notice tone="error" message={t('errors.refreshFailed')} /> : null}
+              <Feed feed={feed.data} onOpenQuiz={openQuiz} onOpenCategory={openCategory} />
+            </>
           ) : feed.isError ? (
             <LoadError error={feed.error} onRetry={() => void feed.refetch()} />
           ) : (
-            <Feed feed={feed.data} onOpenQuiz={openQuiz} onOpenCategory={openCategory} />
+            <ActivityIndicator color={theme.primary} style={styles.loader} />
           )}
 
           {SHOW_DIAGNOSTICS ? <SystemStatus /> : null}

@@ -217,6 +217,7 @@
     "network": "Can't reach Hangster. Check your connection and try again.",
     "throttled": "Too many attempts. Try again in {{seconds}} seconds.",
     "unexpected": "Something went wrong. Please try again.",
+    "refreshFailed": "Couldn't refresh. Showing what was loaded before — pull down to try again.",
     "fields": {
       "email": {
         "invalid": "Enter a valid email address."

@@ -1,4 +1,4 @@
-import { ApiError, NetworkError } from '@/lib/api/client';
+import { ApiError, NetworkError, TimeoutError } from '@/lib/api/client';
 
 import { shouldRetry } from './query-client';
 
@@ -8,7 +8,11 @@ describe('shouldRetry', () => {
     expect(shouldRetry(0, new ApiError(429, { error: { code: 'throttled' } }))).toBe(false);
   });
 
-  it('retries network and server errors once', () => {
+  it('does not make the user wait a second timeout', () => {
+    expect(shouldRetry(0, new TimeoutError('Request timed out after 10000 ms'))).toBe(false);
+  });
+
+  it('retries quick network failures and server errors once', () => {
     expect(shouldRetry(0, new NetworkError('offline'))).toBe(true);
     expect(shouldRetry(0, new ApiError(503, null))).toBe(true);
     expect(shouldRetry(1, new NetworkError('offline'))).toBe(false);

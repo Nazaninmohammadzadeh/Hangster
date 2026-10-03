@@ -141,7 +141,7 @@ Full endpoint reference: [api.md](api.md).
 - Catalog (Phase 2): `src/lib/api/catalog.ts` + query hooks in `src/hooks/use-catalog.ts`;
   Home shows the discover shelves, the Discover tab searches (debounced) and filters by mode,
   category and order with infinite scroll; `quiz/[slug]` and `category/[slug]` are stack screens
-  pushed above the tabs. Queries retry once on network/server errors, never on 4xx.
+  pushed above the tabs. Queries retry once on quick network failures and 5xx, never on 4xx or after a timeout (10 s per request); a failed refresh keeps the content already on screen.
 - Games (Phase 3): `src/lib/api/games.ts`, hooks in `src/hooks/use-game.ts` (cached game state,
   newest `seq` wins, actions replace it with the server's answer), `src/lib/games/server-clock.ts`
   (clock offset from `server_time`), `src/lib/games/active-game.ts` (game in progress in secure

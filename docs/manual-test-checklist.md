@@ -392,10 +392,10 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | --- | --- |
 | Preconditions | App on Home |
 | Steps | 1. Stop the backend (Ctrl+C in its terminal) 2. Pull Home to refresh; open Discover and search `music`; open a quiz you have not opened before 3. Start the backend again 4. Tap **Try again** on each screen |
-| Expected result | 2. Already-loaded content stays; screens that need new data show *Can't reach Hangster. Check your connection and try again.* with **Try again**; no crash, no endless spinner 4. Content loads |
+| Expected result | 2. Home keeps its shelves and shows *Couldn't refresh. Showing what was loaded before…*; screens that need new data show *Can't reach Hangster. Check your connection and try again.* with **Try again** after at most ~10 seconds; no crash, no endless spinner 4. Content loads |
 | Actual result |  |
 | Pass/Fail |  |
-| Notes |  |
+| Notes | With the backend stopped, Windows Firewall silently drops the phone's connection, so the app waits for its 10-second request timeout (no automatic second try after a timeout since 2026-10-03). In airplane mode the message appears at once |
 
 ### MT-DISCOVER-007 — Admin: hide and republish a quiz *(recommended)*
 

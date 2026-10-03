@@ -1,10 +1,18 @@
 import { QueryClient } from '@tanstack/react-query';
 
-import { ApiError } from '@/lib/api/client';
+import { ApiError, TimeoutError } from '@/lib/api/client';
 
-/** Client errors (4xx: not found, invalid, throttled) won't fix themselves; others get one retry. */
+/**
+ * One automatic retry, only where it can help quickly:
+ * - client errors (4xx: not found, invalid, throttled) won't fix themselves;
+ * - a timeout already waited the full request timeout, so retrying would double the wait —
+ *   the screen shows the error with "Try again" instead.
+ */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiError && error.status < 500) {
+    return false;
+  }
+  if (error instanceof TimeoutError) {
     return false;
   }
   return failureCount < 1;

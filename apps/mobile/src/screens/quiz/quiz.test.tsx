@@ -1,10 +1,10 @@
 import '@/i18n';
 
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 
 import { catalogApi } from '@/lib/api/catalog';
 import { quizDetail } from '@/lib/api/catalog-fixtures';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, NetworkError } from '@/lib/api/client';
 import { gamesApi } from '@/lib/api/games';
 import { activeGame } from '@/lib/api/games-fixtures';
 import { useAuthStore } from '@/lib/auth/auth-store';
@@ -73,6 +73,21 @@ describe('QuizScreen', () => {
     // Never played yet: no play count rather than a made-up one.
     expect(screen.queryByLabelText(/^Plays:/)).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Play solo' })).toBeEnabled();
+  });
+
+  it('keeps the quiz on screen when a background refresh fails', async () => {
+    getQuiz.mockResolvedValueOnce(quizDetail()).mockRejectedValueOnce(new NetworkError('offline'));
+    const { queryClient } = await renderWithQuery(<QuizScreen slug="world-capitals" />);
+    expect(await screen.findByRole('header', { name: 'World Capitals' })).toBeOnTheScreen();
+
+    await act(async () => {
+      await queryClient.refetchQueries();
+      await new Promise((resolve) => setTimeout(resolve, 0)); // TanStack notifies on the next tick
+    });
+
+    expect(getQuiz).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('header', { name: 'World Capitals' })).toBeOnTheScreen();
+    expect(screen.queryByText(/^Can't reach Hangster/)).not.toBeOnTheScreen();
   });
 
   it('starts a solo game and opens it', async () => {
