@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.quizzes",
+    "apps.games",
 ]
 
 MIDDLEWARE = [
@@ -183,6 +184,8 @@ REST_FRAMEWORK = {
         "auth_refresh": env("THROTTLE_AUTH_REFRESH", default="60/min"),
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="5/hour"),
         "catalog_search": env("THROTTLE_CATALOG_SEARCH", default="120/min"),
+        "game_start": env("THROTTLE_GAME_START", default="30/min"),
+        "game_action": env("THROTTLE_GAME_ACTION", default="240/min"),
     },
     # Number of trusted reverse proxies in front of Django (for client IPs).
     "NUM_PROXIES": env.int("NUM_PROXIES", default=None),

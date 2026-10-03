@@ -6,6 +6,15 @@ from apps.quizzes.modes import GameMode, rules_for
 from apps.quizzes.selectors import ORDERINGS
 
 
+def cover_of(quiz: Quiz) -> dict[str, str]:
+    """The quiz's cover, falling back to its category's emoji and color."""
+    return {
+        "emoji": quiz.cover_emoji or quiz.category.emoji,
+        "color": quiz.cover_color or quiz.category.color,
+        "image_url": quiz.cover_image_url,
+    }
+
+
 class CategorySerializer(serializers.ModelSerializer):
     quiz_count = serializers.IntegerField(read_only=True)
 
@@ -44,11 +53,7 @@ class QuizCardSerializer(serializers.ModelSerializer):
         ]
 
     def get_cover(self, quiz: Quiz) -> dict[str, str]:
-        return {
-            "emoji": quiz.cover_emoji or quiz.category.emoji,
-            "color": quiz.cover_color or quiz.category.color,
-            "image_url": quiz.cover_image_url,
-        }
+        return cover_of(quiz)
 
     def get_author(self, quiz: Quiz) -> dict[str, object] | None:
         if quiz.is_official or quiz.author is None:
