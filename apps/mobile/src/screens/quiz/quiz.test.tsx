@@ -5,6 +5,10 @@ import { screen, userEvent } from '@testing-library/react-native';
 import { catalogApi } from '@/lib/api/catalog';
 import { quizDetail } from '@/lib/api/catalog-fixtures';
 import { ApiError } from '@/lib/api/client';
+import { gamesApi } from '@/lib/api/games';
+import { activeGame } from '@/lib/api/games-fixtures';
+import { useAuthStore } from '@/lib/auth/auth-store';
+import { __resetActiveGameForTests, useActiveGameStore } from '@/lib/games/active-game';
 import { renderWithQuery } from '@/lib/test-utils';
 
 import { QuizScreen } from './index';
@@ -31,14 +35,29 @@ jest.mock('@/lib/api/catalog', () => ({
   catalogApi: { getQuiz: jest.fn() },
 }));
 
+jest.mock('@/lib/api/games', () => ({
+  ...jest.requireActual('@/lib/api/games'),
+  gamesApi: { startSolo: jest.fn() },
+}));
+jest.mock('@/lib/games/active-game-storage', () => ({
+  activeGameStorage: {
+    read: jest.fn().mockResolvedValue(null),
+    write: jest.fn().mockResolvedValue(undefined),
+    remove: jest.fn().mockResolvedValue(undefined),
+  },
+}));
+
 const getQuiz = jest.mocked(catalogApi.getQuiz);
+const startSolo = jest.mocked(gamesApi.startSolo);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  __resetActiveGameForTests();
+  useAuthStore.setState({ status: 'signedOut', user: null });
 });
 
 describe('QuizScreen', () => {
-  it('describes a solo quiz and says honestly that playing comes next', async () => {
+  it('describes a solo quiz', async () => {
     getQuiz.mockResolvedValue(quizDetail());
     await renderWithQuery(<QuizScreen slug="world-capitals" />);
 
@@ -53,8 +72,39 @@ describe('QuizScreen', () => {
     expect(screen.getByLabelText('Players: Solo or group')).toBeOnTheScreen();
     // Never played yet: no play count rather than a made-up one.
     expect(screen.queryByLabelText(/^Plays:/)).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Play solo' })).toBeDisabled();
-    expect(screen.getByText('Solo play arrives in the next update.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeEnabled();
+  });
+
+  it('starts a solo game and opens it', async () => {
+    getQuiz.mockResolvedValue(quizDetail());
+    startSolo.mockResolvedValue({ player_token: 'token', game: activeGame({ id: 'g7' }) });
+    useAuthStore.setState({ status: 'signedIn', user: null });
+    const user = userEvent.setup();
+    await renderWithQuery(<QuizScreen slug="world-capitals" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Play solo' }));
+
+    expect(startSolo).toHaveBeenCalledWith('world-capitals', { signedIn: true });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/play/[id]', params: { id: 'g7' } });
+    expect(useActiveGameStore.getState().game).toEqual({
+      id: 'g7',
+      token: 'token',
+      quizTitle: 'World Capitals',
+    });
+  });
+
+  it('shows why a game could not start', async () => {
+    getQuiz.mockResolvedValue(quizDetail());
+    startSolo.mockRejectedValue(
+      new ApiError(400, { error: { code: 'not_solo_playable', message: 'x' } }),
+    );
+    const user = userEvent.setup();
+    await renderWithQuery(<QuizScreen slug="world-capitals" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Play solo' }));
+
+    expect(await screen.findByText('This game needs a group of players.')).toBeOnTheScreen();
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it('explains that party games need a group', async () => {

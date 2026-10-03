@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/card';
+import { ContinueGameCard } from '@/components/continue-game-card';
 import { LoadError } from '@/components/load-error';
 import { CategoryTile } from '@/components/quiz/category-tile';
 import { QuizShelfCard } from '@/components/quiz/quiz-shelf-card';
@@ -74,6 +75,8 @@ export function Home() {
               {t('home.headline')}
             </ThemedText>
           </View>
+
+          <ContinueGameCard />
 
           <Pressable
             accessibilityRole="button"

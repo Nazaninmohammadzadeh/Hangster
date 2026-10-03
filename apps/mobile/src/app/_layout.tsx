@@ -77,6 +77,8 @@ export default function RootLayout() {
           <Stack.Screen name="edit-profile" options={modal(t('profile.editTitle'))} />
           <Stack.Screen name="quiz/[slug]" options={detail} />
           <Stack.Screen name="category/[slug]" options={detail} />
+          {/* Full screen; leaving by back keeps the game resumable, ✕ quits it. */}
+          <Stack.Screen name="play/[id]" options={{ gestureEnabled: false }} />
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>

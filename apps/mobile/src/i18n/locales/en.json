@@ -80,7 +80,6 @@
     "openCategory": "Category: {{name}}",
     "playSolo": "Play solo",
     "playWithFriends": "Play with friends",
-    "soloComingSoon": "Solo play arrives in the next update.",
     "roomsComingSoon": "Live games with friends are coming soon: one person hosts a room and everyone joins with a code.",
     "notFound": {
       "title": "Quiz not found",
@@ -88,15 +87,60 @@
       "action": "Browse quizzes"
     }
   },
+  "play": {
+    "quit": "Quit game",
+    "quitTitle": "Quit this game?",
+    "quitMessage": "Your score won't be saved.",
+    "keepPlaying": "Keep playing",
+    "questionOf": "Question {{number}} of {{count}}",
+    "score": "Score {{score}}",
+    "secondsLeft_one": "{{count}} second left",
+    "secondsLeft_other": "{{count}} seconds left",
+    "option": "{{letter}}: {{text}}",
+    "optionCorrect": "{{letter}}: {{text}}, correct answer",
+    "optionYoursWrong": "{{letter}}: {{text}}, your answer, wrong",
+    "correct": "Correct!",
+    "wrong": "Not quite",
+    "timeUp": "Time's up!",
+    "checking": "Checking…",
+    "pointsEarned": "+{{points}} points",
+    "answerWas": "The answer was {{answer}}",
+    "next": "Next question",
+    "seeResults": "See results",
+    "sendFailed": "Couldn't send your answer.",
+    "finished": "Finished!",
+    "points": "points",
+    "summary": "{{correct}} of {{count}} correct · {{duration}}",
+    "playAgain": "Play again",
+    "done": "Done",
+    "review": "Your answers",
+    "yourAnswer": "Your answer: {{answer}}",
+    "correctAnswer": "Correct: {{answer}}",
+    "noAnswer": "No answer",
+    "abandoned": "You quit this game.",
+    "unavailable": {
+      "title": "Game not available",
+      "description": "It was started on another device or has ended."
+    },
+    "continue": "Continue playing"
+  },
+  "games": {
+    "title": "Games",
+    "history": "Your games",
+    "historyItem": "{{correct}}/{{count}} correct · {{score}} points",
+    "empty": "No finished games yet. Pick a quiz and play!",
+    "findQuiz": "Find a quiz",
+    "guest": {
+      "title": "Keep your game history",
+      "description": "Sign in to see every game you finish here. You can always play as a guest.",
+      "signIn": "Sign in"
+    }
+  },
   "placeholder": {
     "badge": "Coming soon",
     "create": {
       "title": "Create",
       "description": "Build your own quiz for friends, couples or game night."
-    },
-    "games": {
-      "title": "Games",
-      "description": "Your live rooms, recent games and history will appear here."
     }
   },
   "form": {
@@ -196,7 +240,15 @@
       "display_name_too_long": "Use at most 30 characters.",
       "invalid_avatar": "Choose one of the available avatars.",
       "user_inactive": "This account is disabled.",
-      "not_authenticated": "Please sign in again."
+      "not_authenticated": "Please sign in again.",
+      "not_solo_playable": "This game needs a group of players.",
+      "quiz_not_playable": "This quiz can't be played right now.",
+      "too_late": "Time is up for this question.",
+      "already_answered": "You already answered this question.",
+      "not_current_question": "This question is over.",
+      "invalid_option": "That answer isn't one of the options.",
+      "game_over": "This game has ended.",
+      "not_found": "Not found."
     }
   },
   "status": {

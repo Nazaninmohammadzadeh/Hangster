@@ -11,9 +11,12 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useQuiz } from '@/hooks/use-catalog';
+import { useStartSoloGame } from '@/hooks/use-game';
 import { useTheme } from '@/hooks/use-theme';
 import type { QuizDetail } from '@/lib/api/catalog';
 import { ApiError } from '@/lib/api/client';
+import { describeError } from '@/lib/api/error-messages';
+import { useAuthStore } from '@/lib/auth/auth-store';
 import { categoryLabel, durationLabel, modeLabel, playersLabel } from '@/lib/catalog-labels';
 
 export function QuizScreen({ slug }: { slug: string }) {
@@ -153,18 +156,40 @@ function QuizDetails({ quiz }: { quiz: QuizDetail }) {
         </View>
 
         <View style={styles.play}>
-          {/* Playing arrives in the next phases; the button says so instead of failing. */}
-          <Button
-            label={quiz.is_solo_playable ? t('quiz.playSolo') : t('quiz.playWithFriends')}
-            disabled
-          />
-          <Notice
-            tone="info"
-            message={quiz.is_solo_playable ? t('quiz.soloComingSoon') : t('quiz.roomsComingSoon')}
-          />
+          {quiz.is_solo_playable ? (
+            <PlaySolo slug={quiz.slug} />
+          ) : (
+            <>
+              {/* Rooms arrive in Phase 4; the button says so instead of failing. */}
+              <Button label={t('quiz.playWithFriends')} disabled />
+              <Notice tone="info" message={t('quiz.roomsComingSoon')} />
+            </>
+          )}
         </View>
       </ScrollView>
     </ThemedView>
+  );
+}
+
+function PlaySolo({ slug }: { slug: string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const signedIn = useAuthStore((state) => state.status === 'signedIn');
+  const start = useStartSoloGame();
+
+  const play = () =>
+    start.mutate(
+      { quizSlug: slug, signedIn },
+      {
+        onSuccess: ({ game }) => router.push({ pathname: '/play/[id]', params: { id: game.id } }),
+      },
+    );
+
+  return (
+    <>
+      <Button label={t('quiz.playSolo')} loading={start.isPending} onPress={play} />
+      {start.isError ? <Notice tone="error" message={describeError(start.error, t)} /> : null}
+    </>
   );
 }
 
