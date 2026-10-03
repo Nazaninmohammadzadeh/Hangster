@@ -1,8 +1,9 @@
 # Game engine — design
 
-Status: **design**, except the [game mode registry](#game-mode-registry), which exists since
-Phase 2. The engine itself starts in Phase 3 (solo scoring) and Phase 4–5 (live rooms). This
-document turns master plan §5–12 and §52–54 into concrete rules so every mode shares one engine.
+Status: the [game mode registry](#game-mode-registry) (Phase 2) and the
+[solo engine](#solo-games-phase-3) (Phase 3) are implemented; live rooms follow in Phases 4–5.
+This document turns master plan §5–12 and §52–54 into concrete rules so every mode shares one
+engine.
 
 ## Principles
 
@@ -19,6 +20,41 @@ document turns master plan §5–12 and §52–54 into concrete rules so every m
    broadcast but never accept a late answer.
 5. **One engine, many modes.** Modes plug in through a small interface; the lifecycle,
    timing, persistence and broadcasting are shared.
+
+## Solo games (Phase 3)
+
+Implemented in `backend/apps/games` and served over REST ([api.md](api.md#games--apigames)):
+a solo game needs no fan-out, so WebSockets would add nothing yet. The pieces are the ones live
+rooms will use:
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Models | `GameSession`, `GamePlayer`, `GameQuestion`, `PlayerAnswer` | `GameQuestion.content` is a copy of the catalog question (with answers) taken at start |
+| Mode engines | `engines.py` | `question_view` (no answers), `check_answer`, `score`, `reveal`; `ClassicQuizEngine` serves `classic_quiz` and `true_false` |
+| Lifecycle | `services.py` | `start_solo_game`, `submit_answer`, `advance`, `abandon`, `refresh_session` |
+| Credentials | `auth.py` | player token (`Authorization: Player …`, SHA-256 stored) or the owner's account |
+
+Solo state machine (a subset of the live one below):
+
+```
+start ─▶ QUESTION_ACTIVE ──answer / deadline──▶ QUESTION_ENDED ──next──▶ QUESTION_ACTIVE …
+                                                     │ last question
+                                                     ▼
+                       (quit at any time) ─▶ ABANDONED     FINISHED
+```
+
+- Every transition locks the session row (`select_for_update`), checks the state, writes the
+  new one and increments `seq`.
+- Deadlines are data: an answer is accepted until `ends_at` + 750 ms (network grace). Any
+  request that touches a game after that closes the open question as a timeout before doing
+  anything else, so a question can't stay open because a client disappeared, and no timer or
+  background job is needed.
+- One answer per player and question is guaranteed by a unique constraint; a concurrent
+  duplicate becomes `already_answered`.
+- `next {after: n}` advances only from question `n`: retries are harmless.
+- Finishing increments the quiz's `play_count` (abandoned games don't).
+- The mobile client renders `ends_at` with an estimated server-clock offset; when its countdown
+  reaches zero it locks the options and asks the server, which decides.
 
 ## Session state machine
 
@@ -103,12 +139,14 @@ Modes are registered in a single registry keyed by an enum — no free-form stri
 The frontend renders by `mode` + `mode_config` received from the backend; it contains no
 scoring rules.
 
-## Scoring (classic quiz, initial)
+## Scoring (classic quiz — implemented in Phase 3)
 
-`points = correct × (base_points × (0.5 + 0.5 × remaining_fraction))`, rounded, where
-`remaining_fraction = time_left / time_limit` measured on the server at receipt. Base points and
-the speed weight are per-question/per-mode configuration. Social modes score 0 or use their own
-rule (e.g. Who Knows Me: fixed points per correct guess).
+`points = correct × round_half_up(base_points × (0.5 + 0.5 × remaining_fraction))`, where
+`remaining_fraction = 1 − elapsed / time_limit`, clamped to 0…1, and `elapsed` is measured on the
+server from the question's `started_at` to receiving the answer. So a correct answer earns
+50–100 % of the question's points (1000 by default); answers inside the network grace earn the
+50 % minimum. Base points come from each question; social modes score 0 or use their own rule
+(e.g. Who Knows Me: fixed points per correct guess).
 
 ## Answer validation (every mode)
 

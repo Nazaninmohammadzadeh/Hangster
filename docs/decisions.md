@@ -272,3 +272,53 @@ an explanation instead of failing or pretending.
 
 **Consequences.** Home looks emptier at first (Featured, Play with friends, Categories, New)
 but every number on screen is true.
+
+## ADR-0025 — Solo games over REST, deadlines as data
+
+**Context (Phase 3).** Solo play has one participant and nothing to broadcast; the master plan
+still requires server-authoritative timing and scoring, and Phase 3 is the foundation for live
+games.
+
+**Decision.** Solo games use REST (`/api/games/…`). Each question has `started_at`/`ends_at`;
+answers are accepted until `ends_at` + 750 ms (one-way network latency allowance; clients lock
+at `ends_at`). There is no timer job: every request that touches a game first closes an expired
+question as a timeout (under a row lock). `next` carries the question number it advances from,
+so retries are idempotent. Every state change bumps `seq`; clients keep the highest.
+
+**Consequences.** No scheduler or WebSocket needed for solo; a vanished client cannot hold a
+question open. Live rooms will add a scheduler for broadcasts, but the same services stay the
+source of truth.
+
+## ADR-0026 — Player tokens are the game credential
+
+**Decision.** Starting a game returns a random 32-byte `player_token` once; the server stores its
+SHA-256. Game requests use `Authorization: Player <token>` — for guests and signed-in players
+alike — so a game never depends on access-token refreshes mid-question. Signed-in starts also link
+the game to the account (history), and the owner may read it with their access token. The phone
+keeps the token of the game in progress in the OS keystore (memory only in the web preview).
+Unknown or foreign games answer 404.
+
+**Consequences.** Guests can play without an account (master plan §4); the same token design
+will authenticate WebSocket players and guests in Phase 4.
+
+## ADR-0027 — Questions are copied into each game
+
+**Context.** ADR-0022 noted that re-seeding or editing quizzes could change questions that
+history refers to.
+
+**Decision.** When a game starts, every question (text, options, correct flags, time limit,
+points, explanation) is copied into `GameQuestion.content`; the catalog question is kept as a
+nullable reference. Play, scoring and history read only the copy.
+
+**Consequences.** Quiz edits, re-seeding and deletions never change a game in progress or past
+results; a few hundred bytes per question per game.
+
+## ADR-0028 — Speed-weighted scoring; only completed games are plays
+
+**Decision.** Classic scoring: a correct answer earns 50–100 % of the question's points depending
+on server-measured speed (`round_half_up(points × (0.5 + 0.5 × time left / time limit))`), wrong
+or missing answers 0. A game counts as a play (quiz `play_count`, which drives Trending and
+Popular) only when it is completed; abandoned games don't count.
+
+**Consequences.** Fast and correct beats slow and correct, but correctness always dominates;
+popularity signals reflect people who actually played a quiz to the end.

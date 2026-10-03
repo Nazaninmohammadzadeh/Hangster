@@ -43,25 +43,25 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 2, 2026-10-03)
+## Current results (Phase 3, 2026-10-03)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
-| Backend pytest                | 186 passed (Phase 1: 103) — new: mode registry consistency, publish validation for every mode and rule, visibility matrix (draft/archived/private/unlisted/inactive category, author vs. others), discover sections, search/filters/orderings/pagination, invalid filters, search rate limit, query-count guards (discover 5, list 2, detail 1), seed catalog validity/idempotence/rollback, admin actions, Django 404/403 error envelope |
+| Backend pytest                | 222 passed (Phase 2: 186) — new: speed scoring and rounding, answers hidden until a question ends, guest and account starts, solo-playable and published-only rules, rate limit, snapshot isolation from quiz edits, correct/wrong/duplicate/invalid/late answers, network grace, lazy timeout on read, idempotent next, whole game with summary and play count, Trending after a finished game, quitting, 404 for foreign games and tokens, history, admin, query bound for state reads |
 | Backend Ruff lint / format    | clean / clean                |
 | Backend migrations check      | no missing migrations        |
-| Backend `check --deploy` (prod settings) | 1 warning: W021 HSTS preload (intentional until the domain is final) |
-| Mobile Jest                   | 93 passed (19 suites; Phase 1: 74) — new: catalog API paths, retry policy, Home shelves/empty/error, Discover search (debounced), filters, clear, pagination, category screen, quiz page (solo, party, not found) |
-| Mobile ESLint / Prettier / tsc / expo-doctor | clean / clean / clean / 21 of 21 checks |
-| Mobile `expo export -p android` | bundle built (Hermes, 3.1 MB) |
-| Web ESLint / tsc              | clean (no web changes in Phase 2) |
-| Web Playwright (incl. `next build`) | 20 passed (10 × desktop + mobile Chromium) |
+| Mobile Jest                   | 118 passed (24 suites; Phase 2: 93) — new: server clock estimation, games API credentials, active game storage (incl. a load/start race), play screen (answer → result → next, wrong answer, time up with server verdict, retry after a network error, too-late answer, summary and play again, quit, history game via account, unavailable game), quiz page start/error, Games tab (guest, history, empty, continue) |
+| Mobile ESLint / Prettier / tsc | clean / clean / clean       |
+| Mobile `expo export -p android` | bundle built (Hermes)      |
+| Web ESLint / tsc / Playwright | clean / clean / 20 passed (no web changes in Phase 3) |
 
-Also verified by hand against the running stack (seeded catalog) in the Expo web preview, light
-and dark: Home shelves and category tiles, search bar → Discover with the keyboard focused,
-debounced search (one request per finished word), mode filter → empty state → *Clear filters*,
-category deep link, quiz pages for a solo and a party game, the not-found page for an unknown
-slug and its *Browse quizzes* button. Live API: 404/400 envelopes, `trending` empty with no plays.
+Also verified by hand against the running stack in the Expo web preview (as a guest): a whole
+World Capitals game — correct answers with speed points (+832, +962…), a question left to run
+out (*Time's up!*, then the server's answer and explanation), wrong answers marked, the final
+summary (3,733 points, 4 of 10 correct, 1:12, every answer reviewed), *Done*, a second game left
+via back navigation and continued from Home after its question had expired (server timeout),
+and Trending showing World Capitals afterwards. Live API: guest start, answer, next, quit,
+party mode refused with `not_solo_playable`.
 
 ## Device and network matrix
 

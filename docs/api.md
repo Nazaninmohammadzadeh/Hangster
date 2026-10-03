@@ -162,6 +162,83 @@ emoji and color; counters are real — a new quiz has `play_count: 0`):
 `is_solo_playable` and `min_players` come from the game mode registry
 ([game-engine.md](game-engine.md#game-mode-registry)).
 
+## Games — `/api/games/`
+
+Solo play (Phase 3). The server owns the state, the timing and the score; clients render the
+state they receive and send intents. Live rooms (Phase 4+) reuse the same engine.
+
+| Method & path | Who | Body | Response |
+| --- | --- | --- | --- |
+| `POST solo/` | anyone (send the access token when signed in, so the game joins the history) | `{quiz: "<slug>"}` | 201 `{player_token, game: GameState}` |
+| `GET <id>/` | the game's player | — | `GameState` |
+| `POST <id>/answers/` | player | `{question: <number>, option: "<option id>"}` | `GameState` (question ended, with `result`) |
+| `POST <id>/next/` | player | `{after: <number>}` | `GameState` (next question, or finished with `summary`) |
+| `POST <id>/abandon/` | player | — | `GameState` (`abandoned`) |
+| `GET history/` | signed in | — | paginated finished games of the account, newest first |
+
+**Who is the player.** `POST solo/` returns a `player_token` once (only its SHA-256 is stored).
+Every game request sends `Authorization: Player <player_token>`. The signed-in owner of a game
+may instead use their access token (`Bearer`), e.g. to open a finished game from the history.
+Anybody else — including other players' tokens — gets `404 not_found`.
+
+**Rules.** Only `published` quizzes the caller may see can be played; only solo-playable modes
+(`classic_quiz`, `true_false`). Questions are copied into the game when it starts, so later quiz
+edits never change it. One answer per question. An answer counts if the server receives it no
+later than `ends_at` + 750 ms (network grace; clients stop taking taps at `ends_at`). A question
+nobody answered in time is closed by the next request that touches the game (`timeout`).
+`next` is idempotent: `{after: n}` only advances from question `n`, so a retried request never
+skips a question. A completed game adds 1 to the quiz's `play_count`; abandoned games don't.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `not_solo_playable` | 400 | the quiz's mode needs a group |
+| `quiz_not_playable` | 409 | the quiz has no questions |
+| `invalid_option` | 400 | the option is not one of the question's |
+| `not_current_question` | 409 | answering a question that isn't the current one |
+| `already_answered` | 409 | second answer to the same question |
+| `too_late` | 409 | received after `ends_at` + grace (the question is then closed) |
+| `game_over` | 409 | the game is finished or abandoned |
+
+Rate limits per client: start 30/min (`THROTTLE_GAME_START`), other game requests 240/min
+(`THROTTLE_GAME_ACTION`).
+
+`GameState` (`question_active`; times are server times with milliseconds):
+
+```json
+{
+  "id": "71a2ca33-…", "kind": "solo", "mode": "classic_quiz",
+  "state": "question_active", "seq": 3,
+  "quiz": { "slug": "world-capitals", "title": "World Capitals",
+            "cover": { "emoji": "🗺️", "color": "#0EA5E9", "image_url": "" },
+            "category": { "slug": "geography", "name": "Geography", "emoji": "🌍", "color": "#0EA5E9" } },
+  "question_count": 10, "question_number": 2, "score": 832, "correct_count": 1,
+  "started_at": "2026-10-03T12:00:00.000Z", "finished_at": null,
+  "server_time": "2026-10-03T12:00:09.412Z",
+  "question": {
+    "number": 2, "type": "multiple_choice", "text": "What is the capital of Canada?",
+    "image_url": "", "time_limit_seconds": 20, "points": 1000,
+    "options": [{ "id": "…", "text": "Ottawa" }, { "id": "…", "text": "Vancouver" }],
+    "started_at": "2026-10-03T12:00:09.400Z", "ends_at": "2026-10-03T12:00:29.400Z"
+  },
+  "result": null,
+  "summary": null
+}
+```
+
+- `seq` grows with every change; a client keeps the state with the highest `seq` (responses can
+  arrive out of order).
+- `server_time` lets clients estimate their clock offset; countdowns use
+  `ends_at − (device time + offset)`. The device clock is never the authority.
+- `question_ended` adds `result`: `{outcome: "correct" | "wrong" | "timeout", selected_option,
+  correct_option, points, explanation}`. Correct answers and explanations appear only here.
+- `finished` has `question: null` and `summary`: `{score, correct_count, question_count,
+  duration_seconds, questions: [{number, text, options, outcome, selected_option,
+  correct_option, points, explanation}]}`.
+- Scoring (classic): a correct answer earns `round(points × (0.5 + 0.5 × time left / time
+  limit))`, i.e. 50–100 % of the question's points, measured on the server.
+
+History item: `{id, mode, quiz, score, correct_count, question_count, finished_at}`.
+
 ## Token lifecycle
 
 ```

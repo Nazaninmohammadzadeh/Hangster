@@ -337,7 +337,7 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | --- | --- |
 | Preconditions | Backend running, catalog seeded |
 | Steps | 1. Open the app on **Home** 2. Scroll down through the screen 3. Pull down to refresh |
-| Expected result | Shelves **Featured**, **Play with friends**, **Categories** (12 tiles with counts, e.g. *Party · 2 quizzes*) and **New**; cards show emoji cover, title and e.g. *Classic quiz · 10 questions*. No *Trending* shelf yet (nobody has played — numbers are never invented). System status still at the bottom. Refresh shows a spinner and keeps the content |
+| Expected result | Shelves **Featured**, **Play with friends**, **Categories** (12 tiles with counts, e.g. *Party · 2 quizzes*) and **New**; cards show emoji cover, title and e.g. *Classic quiz · 10 questions*. *Trending* lists only quizzes that someone finished (numbers are never invented): on this PC World Capitals, from the agent's Phase 3 test game; on a fresh database the shelf is hidden. System status still at the bottom. Refresh shows a spinner and keeps the content |
 | Actual result |  |
 | Pass/Fail |  |
 | Notes |  |
@@ -358,11 +358,11 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Field | Value |
 | --- | --- |
 | Preconditions | MT-DISCOVER-001 |
-| Steps | 1. Home → Featured → **World Capitals** 2. Read the page, tap **Play solo** 3. Tap the **🌍 Geography** badge 4. Back twice, open **Most Likely To: Friends Edition** |
-| Expected result | 1. Cover, *Classic quiz* and *🌍 Geography* badges, title, *By Hangster*, description, stats *10 Questions · ~3 min Duration · Solo or group Players* 2. The button is disabled and the note says *Solo play arrives in the next update.* (playing is Phase 3 — nothing pretends to start) 3. Geography category screen 4. *12 Questions*, *3+ players*, disabled **Play with friends** with *Live games with friends are coming soon…* |
+| Steps | 1. Home → Featured → **World Capitals** 2. Read the page (don't play yet) 3. Tap the **🌍 Geography** badge 4. Back twice, open **Most Likely To: Friends Edition** |
+| Expected result | 1. Cover, *Classic quiz* and *🌍 Geography* badges, title, *By Hangster*, description, stats *10 Questions · ~3 min Duration · Solo or group Players* 2. **Play solo** is enabled (playing is tested in MT-SOLO-001) 3. Geography category screen 4. *12 Questions*, *3+ players*, disabled **Play with friends** with *Live games with friends are coming soon…* |
 | Actual result |  |
 | Pass/Fail |  |
-| Notes | Master plan step "start quiz": in Phase 2 only the honest entry point exists; Phase 3 makes it play |
+| Notes | Master plan step "start quiz" is covered by MT-SOLO-001 (Phase 3) |
 
 ### MT-DISCOVER-004 — Search
 
@@ -429,6 +429,121 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Tested by / date | Agent: automated suites + Expo web preview against the real backend, 2026-10-03 |
 | Overall | DEFERRED — the product owner chose (2026-10-03) to continue with Phase 3 and run the Phase 2 manual tests later, together with the Phase 3 gate. `phase-2/catalog` stays unmerged until then; `phase-3/solo-quiz` builds on it |
 | Open issues | Manual tests MT-DISCOVER-001…007 and the carried regression items not run yet |
+
+---
+
+## Phase 3 — Solo classic quiz
+
+Run on the physical Android phone in Expo Go, together with the Phase 2 tests above (their gate
+was deferred to this one). Metro was restarted for Phase 3: open the project again in Expo Go.
+Timings below are server timings; the countdown on the phone follows the server clock.
+
+### MT-SOLO-001 — Play a quiz to the end (as a guest)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed out (Profile shows the guest card) |
+| Steps | 1. Home → **World Capitals** → **Play solo** 2. Answer each question; after each one read the feedback and tap **Next question** 3. On question 10 tap **See results** 4. Scroll the summary, then **Done** |
+| Expected result | 1. Full-screen game: *Question 1 of 10*, *Score 0*, a 20-second countdown bar, the question and four options A–D 2. Right answers: green ✓ on the option, *Correct!* and *+N points* (N between 500 and 1000), score goes up; wrong answers: your option marked ✕, *Not quite*, *The answer was …* 3. *Finished!* with the total points, *X of 10 correct · m:ss* and *Your answers* listing every question 4. Back on the quiz page |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | The score is computed on the server; the app only shows it |
+
+### MT-SOLO-002 — Time runs out
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A game in progress |
+| Steps | Don't answer a question; watch the countdown |
+| Expected result | The bar turns red in the last 5 seconds; at 0 the options lock and *Time's up!* appears, about a second later *The answer was …* (the server confirmed it). **Next question** continues the game |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-SOLO-003 — Speed matters
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A game in progress |
+| Steps | Answer one question correctly right away, and another one correctly with 2–3 seconds left |
+| Expected result | The fast answer earns close to 1000 points, the slow one close to 500–600 |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-SOLO-004 — True or false
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | Discover → mode **True or false** → **True or False: Science Edition** → **Play solo**, play two questions |
+| Expected result | Two options, *True* and *False*; 15-second questions; feedback as in MT-SOLO-001 |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-SOLO-005 — Leave and continue later
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A new game of World Capitals; answer 2 questions |
+| Steps | 1. Close Expo Go completely (swipe it away) 2. Reopen the project 3. Tap **Continue playing** on Home (also shown on the Games tab) 4. Wait on a question for 30 s, press Android back, then continue again |
+| Expected result | 2.–3. *Continue playing · World Capitals · Question 3 of 10*; the game opens where you left it with the same score 4. The question you left is over (*Time's up!*) — the server's clock kept running; you can go on with **Next question** |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-SOLO-006 — Quit a game
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A game in progress |
+| Steps | Tap **✕** (top left) → *Quit this game?* → **Keep playing**; tap **✕** again → **Quit game** |
+| Expected result | *Keep playing* returns to the question; *Quit game* goes back to the quiz page, and Home no longer shows *Continue playing* |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | A quit game is not counted as a play and not saved in the history |
+
+### MT-SOLO-007 — History and Trending (signed in)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in with your account |
+| Steps | 1. Play **Music Legends** to the end 2. Open the **Games** tab 3. Tap the game 4. Home → pull to refresh; open Music Legends |
+| Expected result | 2. *Your games* lists Music Legends with *X/8 correct · N points* and the date/time 3. The same summary as at the end of the game 4. **Trending** now includes Music Legends; its page shows a **Plays** count |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes | As a guest, the Games tab shows *Keep your game history* instead |
+
+### MT-SOLO-008 — Party games are not solo
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | Open **Most Likely To: Friends Edition** |
+| Expected result | **Play with friends** is disabled with the note that live games are coming soon; there is no way to start it alone |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+### MT-SOLO-009 — Connection lost while answering
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A game in progress |
+| Steps | 1. Turn on airplane mode, tap an answer 2. Turn airplane mode off within the question's time, tap **Try again** |
+| Expected result | 1. *Couldn't send your answer.* with **Try again**; the app doesn't freeze 2. The answer is accepted and the result appears (if the time ran out meanwhile: *Time's up!*) |
+| Actual result |  |
+| Pass/Fail |  |
+| Notes |  |
+
+## Phase 3 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date |  |
+| Overall |  |
+| Open issues |  |
 
 ## Planned test IDs (later phases)
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Phase 2** (quiz catalog + discovery) on top of Phases 0–1. Sections marked *planned*
+Status: **Phase 3** (solo classic quiz) on top of Phases 0–2. Sections marked *planned*
 describe intent from the master plan and are implemented in the phase noted.
 
 ## System overview
@@ -41,7 +41,7 @@ application, split internally into Django apps with clear responsibilities. No m
 | `apps/core`           | health checks, clock, realtime envelope, API error envelope, throttle base, dev mailer | 0–1 |
 | `apps/accounts`       | `User` (UUID PK), `Profile`, sessions (`RefreshToken`), auth + profile API, password reset | 0–1 |
 | `apps/quizzes`        | game mode registry, categories, quizzes, questions, options, publish validation, discovery API, seed catalog | 2 |
-| `apps/games`          | sessions, rooms, players, answers, engine, modes *(planned)*      | 3–10  |
+| `apps/games`          | game sessions, players, question snapshots, answers, mode engines, solo API and history; rooms and realtime *(planned, Phase 4+)* | 3–10 |
 | `apps/social`         | friendships, favorites, achievements, XP *(planned)*              | 11    |
 | `apps/reports`        | reports and moderation *(planned)*                                | 15    |
 
@@ -113,6 +113,16 @@ Full endpoint reference: [api.md](api.md).
 | Answers stay on the server | Catalog responses never contain questions or correct answers; gameplay endpoints (Phase 3+) reveal them only when the server decides. |
 | Seed content | `python manage.py seed_catalog` loads `apps/quizzes/seed/` (12 categories, 15 official quizzes covering all 7 modes) idempotently with stable UUID v5 ids; every quiz passes the same publish validation (ADR-0022). |
 
+## Solo games (Phase 3)
+
+| Concern | Decision |
+| --- | --- |
+| Transport | REST for solo games; the same engine gets WebSockets with live rooms (Phase 4). |
+| Authority | Server-side state machine, deadlines (`ends_at` + 750 ms grace), answer validation and scoring; clients send intents and never scores. |
+| Credentials | A per-game player token (guests and accounts alike) sent as `Authorization: Player <token>`; stored hashed on the server and in the OS keystore on the phone. Signed-in owners can also open their games with their account. |
+| History | Finished games of signed-in players (`/api/games/history/`); questions are copied into each game, so history never changes when quizzes are edited. Completed games feed `play_count` (Trending). |
+| Resume | The phone keeps the game in progress (id + token) in secure storage: Home and the Games tab offer *Continue playing*, also after an app restart; expired questions come back as timeouts. |
+
 ## Mobile (`apps/mobile/`)
 
 - Expo SDK 57, Expo Router with routes only in `src/app`; tabs in `src/app/(tabs)` rendered by
@@ -132,6 +142,11 @@ Full endpoint reference: [api.md](api.md).
   Home shows the discover shelves, the Discover tab searches (debounced) and filters by mode,
   category and order with infinite scroll; `quiz/[slug]` and `category/[slug]` are stack screens
   pushed above the tabs. Queries retry once on network/server errors, never on 4xx.
+- Games (Phase 3): `src/lib/api/games.ts`, hooks in `src/hooks/use-game.ts` (cached game state,
+  newest `seq` wins, actions replace it with the server's answer), `src/lib/games/server-clock.ts`
+  (clock offset from `server_time`), `src/lib/games/active-game.ts` (game in progress in secure
+  storage). `play/[id]` is a full-screen stack screen: countdown, options, result, summary; the
+  Games tab lists the history.
 
 ## Web (`apps/web/`)
 
