@@ -317,6 +317,7 @@ def test_quiz_detail(api_client):
         "estimated_duration_seconds",
         "is_social",
         "is_solo_playable",
+        "is_live_playable",
         "min_players",
         "status",
         "visibility",
@@ -327,6 +328,7 @@ def test_quiz_detail(api_client):
     assert body["question_count"] == 4
     assert body["estimated_duration_seconds"] == 4 * 20
     assert (body["is_social"], body["is_solo_playable"], body["min_players"]) == (False, True, 1)
+    assert body["is_live_playable"] is True
     assert (body["status"], body["visibility"], body["is_owner"]) == ("published", "public", False)
     # Questions and answers are never part of the public quiz page.
     assert b"Option 1" not in response.content
@@ -339,6 +341,7 @@ def test_party_game_detail_says_it_needs_a_group(api_client):
     body = api_client.get(detail_url("mlt")).json()
 
     assert (body["is_social"], body["is_solo_playable"], body["min_players"]) == (True, False, 3)
+    assert body["is_live_playable"] is False  # its live engine arrives in its own phase
 
 
 def test_unlisted_quiz_opens_by_link(api_client):

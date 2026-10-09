@@ -72,6 +72,7 @@ class QuizDetailSerializer(QuizCardSerializer):
     estimated_duration_seconds = serializers.IntegerField(read_only=True, default=0)
     is_social = serializers.SerializerMethodField()
     is_solo_playable = serializers.SerializerMethodField()
+    is_live_playable = serializers.SerializerMethodField()
     min_players = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
 
@@ -83,6 +84,7 @@ class QuizDetailSerializer(QuizCardSerializer):
             "estimated_duration_seconds",
             "is_social",
             "is_solo_playable",
+            "is_live_playable",
             "min_players",
             "status",
             "visibility",
@@ -95,6 +97,9 @@ class QuizDetailSerializer(QuizCardSerializer):
 
     def get_is_solo_playable(self, quiz: Quiz) -> bool:
         return rules_for(quiz.game_mode).solo_playable
+
+    def get_is_live_playable(self, quiz: Quiz) -> bool:
+        return rules_for(quiz.game_mode).live_playable
 
     def get_min_players(self, quiz: Quiz) -> int:
         return rules_for(quiz.game_mode).min_players

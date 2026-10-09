@@ -55,6 +55,8 @@ class ModeRules:
     #: Can be played alone (Phase 3 solo play).
     solo_playable: bool
     min_players: int
+    #: Can be played in a live room already (each mode's live engine arrives in its phase).
+    live_playable: bool = False
     min_questions: int = 3
     max_questions: int = 50
     default_time_limit: int = 20
@@ -79,12 +81,14 @@ MODE_RULES: dict[str, ModeRules] = {
         },
         social=False,
         solo_playable=True,
+        live_playable=True,
         min_players=1,
     ),
     GameMode.TRUE_FALSE: ModeRules(
         question_rules={QuestionType.TRUE_FALSE: _TRUE_FALSE},
         social=False,
         solo_playable=True,
+        live_playable=True,
         min_players=1,
         default_time_limit=15,
     ),
