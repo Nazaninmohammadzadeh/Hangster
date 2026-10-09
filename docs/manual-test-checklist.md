@@ -571,8 +571,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | Signed in or not |
 | Steps | 1. On A: Home → **World Capitals** → **Play with friends** 2. Check the name (signed in: your profile name), choose an avatar → **Create room** 3. Tap **Share code**, then close the share sheet |
 | Expected result | 1. *Host a game* sheet 2. The lobby: *Room code* with 6 digits (e.g. *483 921*), *Players 1 / 20*, your row with *Host*, *You*, *Online*; **Start game** disabled with *At least 2 players are needed to start.* 3. The Android share sheet with *Join my Hangster game! … enter 483921* |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09). Server data: rooms 330348 (host *Nazu*) and 478229 (host *Yy*) hosted from the phone |
+| Pass/Fail | PASS |
 | Notes | Write the code down for the next tests |
 
 ### MT-ROOM-002 — Two more players join (3 devices)
@@ -582,8 +582,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | MT-ROOM-001: A is in the lobby |
 | Steps | 1. On B: enter the code, name **Laptop**, pick an avatar → **Join** 2. On C: the same with the name **Second** 3. Look at all three screens |
 | Expected result | 1. B opens the room: the same code, *Waiting for the host to start…* 2.–3. Within about a second every device shows *Players 3 / 20* with the same three players in the same order (host first), all *Online*; A's **Start game** is enabled. B and C have no start button |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09). Server data: room 330348 had three players (*Nazu*, *pp*, *lili*) |
+| Pass/Fail | PASS |
 | Notes | |
 
 ### MT-ROOM-003 — Join refusals
@@ -593,8 +593,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | MT-ROOM-002 (room in the lobby) |
 | Steps | Open a new browser tab with http://localhost:3000/join and try: 1. code **12a** 2. code **000000** with any name 3. the right code with the name **laptop** (lower case) |
 | Expected result | 1. *Enter the 6-digit code.* 2. *No open room uses this code.* 3. *Someone in this room already uses this name.* — nobody new appears on A, B, C |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09) (refused joins leave no server data) |
+| Pass/Fail | PASS (reported) |
 | Notes | The same messages appear on the phone: Home → **Join a game** |
 
 ### MT-ROOM-004 — Presence: background, reload
@@ -604,8 +604,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | MT-ROOM-002 |
 | Steps | 1. On A press the Android Home button, wait 10 s 2. Return to Expo Go 3. On B reload the page (F5) |
 | Expected result | 1. B and C show the host *Offline* within about 2 seconds 2. *Online* again within a few seconds; the lobby on A is unchanged 3. B comes back to the same room as the same player (no duplicate *Laptop*); A and C may show *Laptop* briefly *Offline*, then *Online* |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09) |
+| Pass/Fail | PASS (reported) |
 | Notes | Leaving the app counts as offline, but the player keeps the seat |
 
 ### MT-ROOM-005 — Reconnect after losing the network
@@ -615,8 +615,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | MT-ROOM-002 |
 | Steps | 1. On A turn on airplane mode 2. While A is offline, open one more browser window and join with the name **Late** 3. After about 30 s turn airplane mode off on A, keep the lobby open |
 | Expected result | 1. Within about 30 s A shows *Connection lost — reconnecting…*; within about a minute B and C show the host *Offline* (the server only notices a silent network loss through its keep-alive) 2. B and C show *Late* (4 players) 3. Within about 10 s A reconnects by itself: the notice goes away, A shows *Players 4 / 20* including *Late*, and B/C show the host *Online* again — no restart or pull-to-refresh needed |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09) |
+| Pass/Fail | PASS (reported) |
 | Notes | Also try switching A between Wi-Fi and mobile data if mobile data can reach the PC (usually it can't — then skip) |
 
 ### MT-ROOM-006 — A player leaves
@@ -626,8 +626,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | MT-ROOM-005 |
 | Steps | In the *Late* window: **Leave room** → confirm |
 | Expected result | That window shows *You left the room.*; A, B and C drop *Late* immediately (*Players 3 / 20*) |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09). Server data: *pp* and *lili* left room 330348 |
+| Pass/Fail | PASS |
 | Notes | |
 
 ### MT-ROOM-007 — Start: everybody moves together
@@ -637,8 +637,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | 3 players in the lobby |
 | Steps | 1. On A tap **Start game** 2. Watch all three screens side by side 3. Open another tab with /join and the same code |
 | Expected result | 1.–2. All devices show *Starting in* 3 … 2 … 1 and switch to *The game has started!* at the same moment (within about half a second of each other), with the same players 3. *This game has already started.* |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09). Server data: both rooms reached the countdown |
+| Pass/Fail | PASS |
 | Notes | The device clocks don't matter: the countdown follows the server time |
 
 ### MT-ROOM-008 — The host closes the room
@@ -648,8 +648,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | A new room hosted on A, B joined |
 | Steps | 1. On A tap **✕** → *Close this room?* → **Stay** 2. Tap **✕** → **Close room** 3. On B join again with the same code |
 | Expected result | 1. Nothing changes 2. A leaves the room; B shows *The host closed the room.* within about a second 3. *No open room uses this code.* |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09). Server data: both rooms closed by their host (`abandoned`) |
+| Pass/Fail | PASS |
 | Notes | |
 
 ### MT-ROOM-009 — Back to the room after leaving the screen or closing the app
@@ -659,8 +659,8 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Preconditions | A new room hosted on A, B joined |
 | Steps | 1. On A press Android back (out of the lobby) 2. On Home tap **Back to your room** 3. Swipe Expo Go away completely, reopen the project, tap **Back to your room** again |
 | Expected result | 1. Home shows *Back to your room · Room 483921*; B shows the host *Offline* 2.–3. The same lobby with the same code and players; B shows the host *Online* again |
-| Actual result | |
-| Pass/Fail | NOT RUN |
+| Actual result | Product owner: tests done, no problems (2026-10-09) |
+| Pass/Fail | PASS (reported) |
 | Notes | Close the room afterwards (MT-ROOM-008) |
 
 ### Carried over from Phases 0–3 (regression)
@@ -696,9 +696,9 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 
 | Field | Value |
 | --- | --- |
-| Tested by / date | |
-| Overall | NOT RUN |
-| Open issues | |
+| Tested by / date | Product owner with the phone (Expo Go) and browsers, 2026-10-09; agent: automated suites and a real-stack browser check |
+| Overall | PASS — "tamam denemeleri yaptim … bir sorun yok"; server data shows a 3-player room started and closed. Regression items were not reported one by one |
+| Open issues | Known issues 1–3 are Phase 5 work (heartbeat presence, host disconnect, rooms after the countdown); 4 (500 while Redis is down) open; MT-MOBILE-005 blocked on the Expo login |
 
 ## Planned test IDs (later phases)
 
