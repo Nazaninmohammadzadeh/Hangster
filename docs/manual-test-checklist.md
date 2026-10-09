@@ -338,8 +338,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | Backend running, catalog seeded |
 | Steps | 1. Open the app on **Home** 2. Scroll down through the screen 3. Pull down to refresh |
 | Expected result | Shelves **Featured**, **Play with friends**, **Categories** (12 tiles with counts, e.g. *Party · 2 quizzes*) and **New**; cards show emoji cover, title and e.g. *Classic quiz · 10 questions*. *Trending* lists only quizzes that someone finished (numbers are never invented): on this PC World Capitals, from the agent's Phase 3 test game; on a fresh database the shelf is hidden. System status still at the bottom. Refresh shows a spinner and keeps the content |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Browsed and searched during the session (search and quiz pages used); not reported item by item |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-DISCOVER-002 — Browse a category
@@ -349,8 +349,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | MT-DISCOVER-001 |
 | Steps | 1. Home → Categories → **Party** 2. Tap **Popular**, then **New** 3. Back (header arrow or Android back) |
 | Expected result | 1. Screen titled *Party* with 🎉, *Icebreakers and votes for game night.*, *2 quizzes*: Would You Rather: Party Edition and This or That: Travel 2. List reloads in that order, no errors 3. Back on Home where you left it |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Browsed and searched during the session (search and quiz pages used); not reported item by item |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-DISCOVER-003 — Open a quiz and "start" it
@@ -360,8 +360,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | MT-DISCOVER-001 |
 | Steps | 1. Home → Featured → **World Capitals** 2. Read the page (don't play yet) 3. Tap the **🌍 Geography** badge 4. Back twice, open **Most Likely To: Friends Edition** |
 | Expected result | 1. Cover, *Classic quiz* and *🌍 Geography* badges, title, *By Hangster*, description, stats *10 Questions · ~3 min Duration · Solo or group Players* 2. **Play solo** is enabled (playing is tested in MT-SOLO-001) 3. Geography category screen 4. *12 Questions*, *3+ players*, disabled **Play with friends** with *Live games with friends are coming soon…* |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Browsed and searched during the session (search and quiz pages used); not reported item by item |
+| Pass/Fail | NOT CONFIRMED |
 | Notes | Master plan step "start quiz" is covered by MT-SOLO-001 (Phase 3) |
 
 ### MT-DISCOVER-004 — Search
@@ -371,8 +371,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | MT-DISCOVER-001 |
 | Steps | 1. Home → tap the **Search quizzes** bar 2. Type `capital` 3. Clear with ✕, type `group` 4. Clear with ✕, type `zzzz` → tap **Clear filters** |
 | Expected result | 1. Discover tab opens with the keyboard up 2. *1 quiz*: World Capitals 3. *2 quizzes*: Would You Rather: Party Edition and This or That: Food Fight (the word is only in their descriptions) 4. *No quizzes match your search.*; Clear filters empties the box and shows all *15 quizzes* |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Browsed and searched during the session (search and quiz pages used); not reported item by item |
+| Pass/Fail | NOT CONFIRMED |
 | Notes | Results update shortly after you stop typing (debounced), not on every letter |
 
 ### MT-DISCOVER-005 — Filters and order
@@ -382,8 +382,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | Discover tab, empty search |
 | Steps | 1. Mode **This or that** 2. Additionally category **🍕 Food** 3. Order **New** 4. Mode **All** and category **All** 5. Scroll to the end of the list |
 | Expected result | 1. *2 quizzes* (This or That: Travel, This or That: Food Fight) 2. *1 quiz* (Food Fight) 3. Same result, selected chips highlighted 4. *15 quizzes* 5. No duplicates, nothing missing, no error |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Browsed and searched during the session (search and quiz pages used); not reported item by item |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-DISCOVER-006 — Backend down and recovery
@@ -393,8 +393,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | App on Home |
 | Steps | 1. Stop the backend (Ctrl+C in its terminal) 2. Pull Home to refresh; open Discover and search `music`; open a quiz you have not opened before 3. Start the backend again 4. Tap **Try again** on each screen |
 | Expected result | 2. Home keeps its shelves and shows *Couldn't refresh. Showing what was loaded before…*; screens that need new data show *Can't reach Hangster. Check your connection and try again.* with **Try again** after at most ~10 seconds; no crash, no endless spinner 4. Content loads |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Error appeared, but only after 10–15 s; Home's shelves were replaced by the error |
+| Pass/Fail | FAIL → FIXED (4652ec0: no retry after a timeout, loaded content kept); retest not reported |
 | Notes | With the backend stopped, Windows Firewall silently drops the phone's connection, so the app waits for its 10-second request timeout (no automatic second try after a timeout since 2026-10-03). In airplane mode the message appears at once |
 
 ### MT-DISCOVER-007 — Admin: hide and republish a quiz *(recommended)*
@@ -404,8 +404,8 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 | Preconditions | A superuser (this PC already has `Nazanin-mhz`; forgotten password: `uv run python manage.py changepassword Nazanin-mhz` in `backend/`; a new one: `uv run python manage.py createsuperuser`) |
 | Steps | 1. http://localhost:8000/admin/ → **Quizzes** → tick *World Capitals* → action **Archive (hide everywhere)** → **Go** 2. On the phone pull Home to refresh, search `capital`, open the quiz from a still-open screen 3. Admin → tick World Capitals again → **Validate and publish** → **Go** |
 | Expected result | 2. Search finds nothing; opening it shows *Quiz not found*, and from then on it is gone from every shelf and list. Home drops it too on pull-to-refresh or when you come back to the tab (after 30 s). A game of it in progress ends: *This quiz is no longer available, so the game was ended.*, and *Continue playing* disappears 3. *Published World Capitals.* message; it is back in the app after a refresh |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Archived World Capitals: search and opening it showed *Quiz not found*, but Home still showed its card |
+| Pass/Fail | FAIL → FIXED (2c563bc, 67d9b2e: removed quizzes dropped from every list, lists refresh on tab focus, unfinished games end); republished by the agent afterwards |
 | Notes | Validate-and-publish refuses invalid quizzes with the reason (e.g. *Add at least 3 questions.*) |
 
 ### Carried over from Phases 0–1 (regression)
@@ -426,9 +426,9 @@ The catalog is already loaded on this PC. On a fresh database run, in `backend/`
 
 | Field | Value |
 | --- | --- |
-| Tested by / date | Agent: automated suites + Expo web preview against the real backend, 2026-10-03 |
-| Overall | DEFERRED — the product owner chose (2026-10-03) to continue with Phase 3 and run the Phase 2 manual tests later, together with the Phase 3 gate. `phase-2/catalog` stays unmerged until then; `phase-3/solo-quiz` builds on it |
-| Open issues | Manual tests MT-DISCOVER-001…007 and the carried regression items not run yet |
+| Tested by / date | Product owner on the physical Android phone (Expo Go) + agent (automated suites, Expo web preview, server data), 2026-10-03 … 2026-10-09 |
+| Overall | ACCEPTED together with Phase 3 — the product owner continued ("tamam sonraki adımlara devam edelim", 2026-10-09). Two failures found on the phone were fixed (MT-DISCOVER-006, -007); items not reported are carried into the Phase 4 regression list |
+| Open issues | Retests of MT-DISCOVER-006/-007 after the fixes and the NOT CONFIRMED items |
 
 ---
 
@@ -445,8 +445,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | Signed out (Profile shows the guest card) |
 | Steps | 1. Home → **World Capitals** → **Play solo** 2. Answer each question; after each one read the feedback and tap **Next question** 3. On question 10 tap **See results** 4. Scroll the summary, then **Done** |
 | Expected result | 1. Full-screen game: *Question 1 of 10*, *Score 0*, a 20-second countdown bar, the question and four options A–D 2. Right answers: green ✓ on the option, *Correct!* and *+N points* (N between 500 and 1000), score goes up; wrong answers: your option marked ✕, *Not quite*, *The answer was …* 3. *Finished!* with the total points, *X of 10 correct · m:ss* and *Your answers* listing every question 4. Back on the quiz page |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Games started and answered on the phone (signed in as Nazanin): World Capitals, Wild Animal Facts, correct and wrong answers scored; no game played to the end on the phone |
+| Pass/Fail | PARTIAL |
 | Notes | The score is computed on the server; the app only shows it |
 
 ### MT-SOLO-002 — Time runs out
@@ -456,8 +456,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | A game in progress |
 | Steps | Don't answer a question; watch the countdown |
 | Expected result | The bar turns red in the last 5 seconds; at 0 the options lock and *Time's up!* appears, about a second later *The answer was …* (the server confirmed it). **Next question** continues the game |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Server data: a phone game question closed without an answer (timeout) |
+| Pass/Fail | PASS (evidence from server data) |
 | Notes |  |
 
 ### MT-SOLO-003 — Speed matters
@@ -467,8 +467,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | A game in progress |
 | Steps | Answer one question correctly right away, and another one correctly with 2–3 seconds left |
 | Expected result | The fast answer earns close to 1000 points, the slow one close to 500–600 |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-SOLO-004 — True or false
@@ -478,8 +478,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | — |
 | Steps | Discover → mode **True or false** → **True or False: Science Edition** → **Play solo**, play two questions |
 | Expected result | Two options, *True* and *False*; 15-second questions; feedback as in MT-SOLO-001 |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-SOLO-005 — Leave and continue later
@@ -489,8 +489,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | A new game of World Capitals; answer 2 questions |
 | Steps | 1. Close Expo Go completely (swipe it away) 2. Reopen the project 3. Tap **Continue playing** on Home (also shown on the Games tab) 4. Wait on a question for 30 s, press Android back, then continue again |
 | Expected result | 2.–3. *Continue playing · World Capitals · Question 3 of 10*; the game opens where you left it with the same score 4. The question you left is over (*Time's up!*) — the server's clock kept running; you can go on with **Next question** |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-SOLO-006 — Quit a game
@@ -500,8 +500,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | A game in progress |
 | Steps | Tap **✕** (top left) → *Quit this game?* → **Keep playing**; tap **✕** again → **Quit game** |
 | Expected result | *Keep playing* returns to the question; *Quit game* goes back to the quiz page, and Home no longer shows *Continue playing* |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Server data: four phone games ended by quitting (abandoned) |
+| Pass/Fail | PASS (evidence from server data) |
 | Notes | A quit game is not counted as a play and not saved in the history |
 
 ### MT-SOLO-007 — History and Trending (signed in)
@@ -511,8 +511,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | Signed in with your account |
 | Steps | 1. Play **Music Legends** to the end 2. Open the **Games** tab 3. Tap the game 4. Home → pull to refresh; open Music Legends |
 | Expected result | 2. *Your games* lists Music Legends with *X/8 correct · N points* and the date/time 3. The same summary as at the end of the game 4. **Trending** now includes Music Legends; its page shows a **Plays** count |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes | As a guest, the Games tab shows *Keep your game history* instead |
 
 ### MT-SOLO-008 — Party games are not solo
@@ -522,8 +522,8 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | — |
 | Steps | Open **Most Likely To: Friends Edition** |
 | Expected result | **Play with friends** is disabled with the note that live games are coming soon; there is no way to start it alone |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ### MT-SOLO-009 — Connection lost while answering
@@ -533,17 +533,17 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Preconditions | A game in progress |
 | Steps | 1. Turn on airplane mode, tap an answer 2. Turn airplane mode off within the question's time, tap **Try again** |
 | Expected result | 1. *Couldn't send your answer.* with **Try again**; the app doesn't freeze 2. The answer is accepted and the result appears (if the time ran out meanwhile: *Time's up!*) |
-| Actual result |  |
-| Pass/Fail |  |
+| Actual result | Not reported by the tester |
+| Pass/Fail | NOT CONFIRMED |
 | Notes |  |
 
 ## Phase 3 result
 
 | Field | Value |
 | --- | --- |
-| Tested by / date |  |
-| Overall |  |
-| Open issues |  |
+| Tested by / date | Product owner on the physical Android phone (Expo Go, signed in) + agent (automated suites, a full game in the Expo web preview, server data), 2026-10-03 … 2026-10-09 |
+| Overall | ACCEPTED — playing, scoring, timeouts and quitting confirmed on the phone; the product owner continued to Phase 4. Not confirmed on the phone: a game to the end, history/Trending, continue after restart, offline retry — carried into the Phase 4 regression list |
+| Open issues | MT-MOBILE-005 still blocked on the Expo account login |
 
 ## Planned test IDs (later phases)
 
