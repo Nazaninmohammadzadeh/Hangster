@@ -24,7 +24,11 @@ when both pass (master plan §69). Manual tests live in
 - WebSocket consumers are tested with `channels.testing.WebsocketCommunicator`, including origin
   validation and malformed input.
 - Infrastructure resilience is tested against the real Redis: the channel layer's connections
-  are dropped with `CLIENT KILL` (simulating a restart/failover) and must recover.
+  are dropped with `CLIENT KILL` (simulating a restart/failover) and must recover, and an idle
+  consumer must survive its blocking receive (ADR-0032).
+- Game socket tests (Phase 4) use `transaction=True` database tests, because room changes are
+  announced with `transaction.on_commit`; database calls from async tests go through
+  `database_sync_to_async`.
 - Game logic (Phase 3+) must be testable without any client: drive services and consumers
   directly, including timing (inject the clock) and concurrency (duplicate answers).
 
@@ -43,7 +47,25 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 3, 2026-10-03)
+## Current results (Phase 4, 2026-10-09)
+
+| Suite                         | Result                       |
+| ----------------------------- | ---------------------------- |
+| Backend pytest                | 260 passed (Phase 3: 226) — new: hosting as guest/account, every mode can be hosted, unique codes among open rooms, joining with a code, wrong codes, names unique ignoring case, full and started rooms, a forgotten lobby closes, join rate limit, host-only start with minimum players, leaving, host leaving closes the room, solo actions refused in rooms, archiving a quiz closes its rooms; game socket: auth then state sync with presence, everyone sees players come and go, start reaches every player, closing the room ends every socket (4410), a player who left is shown out (4403), unauthenticated (4401) and unknown games (4404), auth timeout, ping/pong and protocol errors, a crashed socket still takes its player offline; channel layer: an idle consumer keeps waiting past the blocking receive (redis-py 8 timeout regression) |
+| Backend Ruff lint / format    | clean / clean                |
+| Backend migrations check      | no missing migrations        |
+| Mobile Jest                   | 145 passed (27 suites; Phase 3: 124) — new: game socket (auth first, every state handed over, reconnect with backoff, heartbeat drops a silent connection, clean close), lobby (code, players and presence, start enabled with enough players, countdown, *started*, guest waits and shares, reconnecting notice, host closes with confirmation, players told the host closed the room), join (validation before the request, join and open the room, refusal reasons, signed-in profile prefill), host (open a room and go to its lobby) |
+| Mobile ESLint / Prettier / tsc | clean / clean / clean       |
+| Mobile `expo export -p android` | bundle built (Hermes)      |
+| Web ESLint / tsc / Playwright | clean / clean / 30 passed (Phase 3: 20) — new: join validation, refusal reason, join then follow the lobby live until the game starts (mocked socket), room page needs this tab's seat, join page fits small screens |
+
+Also verified against the real running stack (backend on :8000, Redis, PostgreSQL): a host
+socket from a script and a browser tab joined through `/join` — both online, the start reached
+the tab as a countdown and *The game has started!*, both sockets stayed open for more than 70 s
+(the redis-py 8 timeout bug closed them after ~20 s before ADR-0032), and the host leaving
+showed *The host closed the room.* in the tab. Phone-to-phone behaviour is the manual gate.
+
+### Phase 3 results (2026-10-03)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |

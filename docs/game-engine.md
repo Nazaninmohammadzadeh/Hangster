@@ -71,8 +71,8 @@ LOBBY ──start (host, ≥ min players)──▶ COUNTDOWN ──▶ QUESTION_
 
 | State             | Allowed commands                         | Leaves when                          |
 | ----------------- | ---------------------------------------- | ------------------------------------ |
-| `LOBBY`           | join, leave, kick (host), start (host)   | host starts                          |
-| `COUNTDOWN`       | leave                                    | countdown deadline                   |
+| `LOBBY`           | join, leave, start (host); kick later    | host starts, host leaves (→ `ABANDONED`) |
+| `COUNTDOWN`       | leave; start again is a no-op            | countdown deadline (Phase 5; until then the room stays here) |
 | `QUESTION_ACTIVE` | answer (once per player), leave          | `ends_at` passed or everyone answered|
 | `QUESTION_ENDED`  | —                                        | results computed (immediate)         |
 | `LEADERBOARD`     | next (host) / auto-advance               | host or auto-advance deadline        |
@@ -82,14 +82,31 @@ Transitions are performed by one service function that locks the session row
 (`SELECT … FOR UPDATE`), validates the current state, writes the new state and increments the
 session `seq`. Invalid transitions raise and change nothing.
 
-## Rooms
+Terminal states: `FINISHED`, `ABANDONED` (the solo player quit, or the room's host left) and
+`CANCELLED` (the quiz was removed while the game ran).
 
-- 6-digit numeric code, unique among *active* sessions (DB unique constraint on active codes;
-  retry on collision). Codes expire when the session finishes or times out.
-- `max_players` configurable per session (initially 2–20).
-- Host disconnect (initial rule, simplest reliable): the session keeps running; the host has a
-  grace period (e.g. 60 s) to reconnect. If they do not return, the session ends cleanly with
-  results so far. Host transfer can be added later.
+## Rooms (implemented in Phase 4)
+
+`backend/apps/games/rooms.py`; HTTP endpoints in [api.md](api.md#live-rooms), socket in
+[realtime-protocol.md](realtime-protocol.md).
+
+- A live room is a `GameSession` with `kind = live`: the quiz's questions are copied in when the
+  room opens (as for solo games), the host is a `GamePlayer` with `is_host`.
+- 6-digit numeric code from `secrets`, unique among *open* live rooms (partial unique
+  constraint over `lobby`, `countdown`, `question_active`, `question_ended`; up to 10 retries
+  on collision). The code is released when the room ends, so it can be reused later.
+- Up to 20 players; at least 2 to start (or the mode's `min_players` when higher). Joining only
+  in the lobby; names unique per room ignoring case.
+- A lobby nobody started within 12 hours is closed lazily, when someone tries to join it.
+- Every change (join, leave, start, presence) locks the session row, bumps `seq` and — after
+  the commit — notifies the room's channel group; each socket then sends its player the full
+  state (`game.state_sync`).
+- Presence: `GamePlayer.connections` counts the player's authenticated sockets (one per
+  device); `online` = `connections > 0`. Each socket that opens or closes updates it atomically
+  and bumps `seq`.
+- Host leaving (the *Leave room* action) closes the room for everyone (`ABANDONED`). A host who
+  only disconnects (background, network loss) stays host and appears offline; the room waits.
+  A reconnect grace period and host transfer come with live questions (Phase 5+).
 
 ## Game mode registry
 
@@ -162,6 +179,8 @@ server from the question's `started_at` to receiving the answer. So a correct an
 
 ## Reconnect
 
-Client reconnects with session id + credential → server replies `game.state_sync` built from
-the database (state, current question with `ends_at`, own answer if any, scores, `last_seq`).
-Clients replace their state with it; events with `seq ≤ last_seq` are ignored.
+Client reconnects to `/ws/games/<id>/`, sends `game.auth` with its player token → server replies
+`game.state_sync` built from the database (the same object as `GET /api/games/<id>/`: state,
+room, players, current question with `ends_at`, own result, `seq`). Clients replace their state
+with it; anything with a lower `seq` than what they hold is ignored. Implemented for the lobby
+in Phase 4 (mobile and web clients reconnect with backoff 1–10 s and a 20 s heartbeat).

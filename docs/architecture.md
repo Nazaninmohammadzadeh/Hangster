@@ -77,7 +77,11 @@ shape when any fails. Error details are only exposed when `DEBUG` is on. Both re
 ### WebSockets
 
 - Served by the same ASGI app at `/ws/...`; Redis-backed channel layer in dev/prod, in-memory in
-  tests.
+  tests. Its Redis socket timeout (15 s) is longer than the layer's 5 s blocking receive
+  (ADR-0032).
+- `apps.core.consumers.EnvelopeConsumer` validates every frame (JSON object, `request_id`) and
+  hands `handle(type, payload, request_id)` to the endpoint; `/ws/health/` and
+  `/ws/games/<id>/` build on it.
 - `OriginValidator` with `WS_ALLOWED_ORIGINS` (`*` only in development) protects against
   cross-site WebSocket hijacking.
 - Message format and close codes: [`realtime-protocol.md`](realtime-protocol.md).
@@ -123,12 +127,23 @@ Full endpoint reference: [api.md](api.md).
 | History | Finished games of signed-in players (`/api/games/history/`); questions are copied into each game, so history never changes when quizzes are edited. Completed games feed `play_count` (Trending). |
 | Resume | The phone keeps the game in progress (id + token) in secure storage: Home and the Games tab offer *Continue playing*, also after an app restart; expired questions come back as timeouts. |
 
+## Live rooms (Phase 4)
+
+| Concern | Decision |
+| --- | --- |
+| Seats | REST: `POST /api/games/live/` (host) and `/api/games/join/` (6-digit code) return a player token, as for solo games; guests need only a name. |
+| Live updates | One WebSocket per player and device (`/ws/games/<id>/`). Authentication in the first message (`game.auth`), never in the URL. After every committed change the room's channel group is notified and each socket sends its own player the full state (`game.state_sync`) — no deltas to replay, reconnect = resync (ADR-0031). |
+| Presence | Counter of authenticated sockets per player; a socket that crashes still decrements it. Clients keep the socket only while the room is on screen and the app is in the foreground. |
+| Commands | Start and leave are REST calls (status codes, idempotency, same error envelope); the socket is read-only plus heartbeat in Phase 4. |
+| Clients | Mobile: `src/lib/realtime/game-socket.ts`, `src/hooks/use-live-game.ts`, `src/screens/play/live-room.tsx`, join/host modals. Web: `/join` and `/room/[id]` for joining from a browser (token per tab in `sessionStorage`). |
+
 ## Mobile (`apps/mobile/`)
 
 - Expo SDK 57, Expo Router with routes only in `src/app`; tabs in `src/app/(tabs)` rendered by
   `NativeTabs` (native tab bars; a simple web variant exists for the dev-only web preview).
 - Server state: TanStack Query (`src/lib/query-client.ts`); refetch on app foreground.
-  Local UI state: React state. A dedicated realtime game-state layer arrives in Phase 4.
+  Local UI state: React state. Live room state arrives over the game socket and is written into
+  the same query cache (newest `seq` wins), so screens read one source.
 - Networking: `src/lib/api/client.ts` (typed errors, timeouts, cancellation),
   `src/lib/realtime/*` (WebSocket helpers).
 - Design tokens in `src/constants/theme.ts` (colors with AA contrast in light/dark, spacing,
@@ -156,8 +171,10 @@ Full endpoint reference: [api.md](api.md).
 - Browser → Django directly (CORS allowed for localhost and private LAN ranges in development).
   The cookie / BFF strategy for authenticated web sessions is decided in Phase 1.
 - `/reset-password` completes password resets from the emailed link (Phase 1).
-- Planned: large-screen host mode (Phase 14), browser join page (Phase 4/13), SEO quiz pages
-  (Phase 13).
+- `/join` (optional `?code=`) and `/room/[id]` let a browser tab take a seat in a live room
+  (Phase 4); the player token lives in that tab's `sessionStorage`, so each tab is a separate
+  player and a closed tab leaves no credential behind.
+- Planned: large-screen host mode (Phase 14), SEO quiz pages (Phase 13).
 
 ## Backend URL discovery
 

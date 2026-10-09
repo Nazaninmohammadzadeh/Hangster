@@ -164,8 +164,10 @@ emoji and color; counters are real — a new quiz has `play_count: 0`):
 
 ## Games — `/api/games/`
 
-Solo play (Phase 3). The server owns the state, the timing and the score; clients render the
-state they receive and send intents. Live rooms (Phase 4+) reuse the same engine.
+Solo play (Phase 3) and live rooms (Phase 4, [below](#live-rooms)). The server owns the state,
+the timing and the score; clients render the state they receive and send intents. Live rooms
+reuse the same state object and player tokens, and push changes over the
+[game socket](realtime-protocol.md#endpoint-wsgamessession_id-implemented-phase-4).
 
 | Method & path | Who | Body | Response |
 | --- | --- | --- | --- |
@@ -197,7 +199,7 @@ skips a question. A completed game adds 1 to the quiz's `play_count`; abandoned 
 | `not_current_question` | 409 | answering a question that isn't the current one |
 | `already_answered` | 409 | second answer to the same question |
 | `too_late` | 409 | received after `ends_at` + grace (the question is then closed) |
-| `game_over` | 409 | the game is finished or abandoned |
+| `game_over` | 409 | the game is finished, abandoned or cancelled |
 
 Rate limits per client: start 30/min (`THROTTLE_GAME_START`), other game requests 240/min
 (`THROTTLE_GAME_ACTION`).
@@ -239,6 +241,71 @@ Rate limits per client: start 30/min (`THROTTLE_GAME_START`), other game request
   limit))`, i.e. 50–100 % of the question's points, measured on the server.
 
 History item: `{id, mode, quiz, score, correct_count, question_count, finished_at}`.
+
+### Live rooms
+
+A host opens a room for a quiz and gets a 6-digit code; others join with the code (no account
+needed), wait in the lobby, and the host starts. Seats are taken over REST; live updates come
+over the game socket.
+
+| Method & path | Who | Body | Response |
+| --- | --- | --- | --- |
+| `POST live/` | anyone (access token when signed in) | `{quiz: "<slug>", nickname?, avatar?}` | 201 `{player_token, game: GameState}` — the caller is the host |
+| `POST join/` | anyone | `{code: "123456", nickname?, avatar?}` | 201 `{player_token, game: GameState}` |
+| `POST <id>/start/` | the host | — | `GameState` (`countdown`) |
+| `POST <id>/leave/` | a player | — | `GameState` (`me.left: true`; `abandoned` when the host leaves) |
+| `GET <id>/` | a player | — | `GameState` |
+
+- `nickname`: 1–30 characters after trimming (the display-name rules); guests must send one,
+  signed-in players default to their profile name. `avatar`: a preset key; default the
+  profile's (signed in) or a random one. Names are unique per room, ignoring case.
+- Codes are random and unique among open rooms (`lobby` … `question_ended`); spaces are
+  ignored (`"483 921"` works). Joining is possible only in the `lobby`; a lobby nobody started
+  within 12 hours is closed when someone tries to join it.
+- A room holds up to 20 players. Starting needs at least `room.min_players` players present
+  (2, or the mode's minimum when higher). Start is idempotent during the countdown.
+- `start` puts the room into `countdown` with `room.countdown_ends_at` 3 s ahead; every device
+  counts down to that server time. (Live questions follow in Phase 5; until then the room stays
+  in `countdown`.)
+- Leaving is final for that seat. The host leaving closes the room for everyone (`abandoned`).
+- Solo actions (`answers/`, `next/`, `abandon/`) answer `not_allowed_in_this_game` in a live
+  room; `start/` and `leave/` answer it in a solo game.
+
+`GameState` of a live room adds (solo games: `room: null`, `players: []`):
+
+```json
+{
+  "kind": "live", "state": "lobby", "seq": 4,
+  "room": { "code": "483921", "max_players": 20, "min_players": 2, "countdown_ends_at": null },
+  "players": [
+    { "id": "…", "nickname": "Naz", "avatar": { "key": "owl", "emoji": "🦉", "color": "#78716C" },
+      "is_host": true, "online": true },
+    { "id": "…", "nickname": "Ali", "avatar": { "key": "fox", "emoji": "🦊", "color": "#F97316" },
+      "is_host": false, "online": false }
+  ],
+  "me": { "id": "…", "is_host": false, "left": false }
+}
+```
+
+`players` lists the players still in the room in joining order; `online` means at least one of
+their sockets is connected.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `invalid_room_code` (field `code`) | 400 | not 6 digits |
+| `required` (field `nickname`) | 400 | a guest sent no name |
+| `display_name_blank`, `display_name_too_long` (field `nickname`) | 400 | empty or over 30 characters |
+| `room_not_found` | 404 | no open room uses this code (or its lobby expired) |
+| `game_already_started` | 409 | joining or starting after the lobby |
+| `room_full` | 409 | 20 players already |
+| `nickname_taken` | 409 | someone in the room uses this name |
+| `not_host` | 403 | `start` by someone other than the host |
+| `not_enough_players` | 409 | `start` with fewer than `room.min_players` |
+| `not_allowed_in_this_game` | 409 | a solo action in a room, or a room action in a solo game |
+| `game_over` | 409 | the room was closed |
+
+Rate limit: `join/` 20/min per client (`THROTTLE_GAME_JOIN`; also slows down guessing codes),
+`live/` shares the start limit.
 
 ## Token lifecycle
 

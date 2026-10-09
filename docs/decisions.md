@@ -339,3 +339,69 @@ are reloaded. Finished games stay in the player's history.
 **Consequences.** A removed quiz vanishes as soon as the app touches the server again; an app
 left open on Home without any interaction keeps its last view until refreshed (live push
 invalidation can come with realtime features).
+
+## ADR-0030 — Live rooms: seats over REST, 6-digit codes, the host owns the room
+
+**Context (Phase 4).** Players must create a room, share a code, join without an account, wait
+in a lobby and start together; the master plan leaves the details open.
+
+**Decision.** A live room is a `GameSession` (`kind = live`) like a solo game, with the quiz's
+questions copied in when it opens. Hosting (`POST /api/games/live/`) and joining
+(`POST /api/games/join/`) are REST calls that return a player token (ADR-0026). Codes are 6
+random digits, unique among open rooms through a partial unique constraint, retried on
+collision and released when the room ends. Rooms hold up to 20 players and need 2 (or the mode
+minimum) to start; joining only in the lobby; names unique per room ignoring case; a lobby
+older than 12 hours is closed when someone tries to join it. Only the host starts. The host
+leaving closes the room; a host who merely disconnects stays host.
+
+**Consequences.** Joining works the same for guests and accounts, with status codes and stable
+error codes; joining is rate-limited (20/min) so codes cannot be guessed quickly. 10⁶ codes are
+plenty for open rooms at this scale. A host who disappears without leaving keeps an abandoned
+lobby open until it expires — host grace period and transfer are revisited with live questions.
+
+## ADR-0031 — Game socket: auth in the first message, full state after every change
+
+**Context.** The planned event registry had separate lobby events (`lobby.updated`,
+`player.joined`, `player.left`, `game.countdown`) and a `game.start` socket command. Deltas need
+ordering, replay after reconnect and per-player filtering in every event.
+
+**Decision.** `/ws/games/<id>/` accepts the connection and expects `game.auth {token}` as the
+first message (tokens never appear in URLs or access logs; 10 s limit). After every committed
+change the room's channel group gets a `game.changed` notice and each socket sends its own
+player the complete state as that player may see it (`game.state_sync`, the same object as the
+REST read). Commands that change the room (start, leave) stay on REST; the socket carries
+state, presence and a heartbeat. The lobby events above are superseded.
+
+**Consequences.** One code path builds what a player sees (no leaking answers through a
+broadcast); reconnecting is just authenticating again; out-of-order messages are harmless
+because clients keep the highest `seq`. Each change costs one small database read per
+connected player — fine for rooms of ≤ 20. Phase 5 may add small events (e.g. answer counts)
+where full syncs would be too frequent.
+
+## ADR-0032 — Channel layer Redis sockets must outlast the blocking receive
+
+**Context.** With redis-py 8 a live room socket closed with 1011 about 20 s after connecting.
+redis-py 8 sets a 5 s default socket timeout; channels-redis waits for messages with a
+blocking `BZPOPMIN` of 5 s on the same connection, so an idle consumer's read timed out just
+before Redis answered, the receive loop crashed and Channels closed the socket.
+
+**Decision.** The channel layer's async Redis connections use `socket_timeout = 15 s` (connect
+timeout stays 5 s), in `config/redis_options.py`. A regression test keeps an idle consumer
+waiting past the blocking receive, and another proves a shorter timeout fails.
+
+**Consequences.** Long-lived sockets stay open while idle. Dead Redis connections are still
+detected by health checks and retries; a crashed consumer still marks its player offline
+(`GameConsumer.__call__` cleans up in `finally`).
+
+## ADR-0033 — Browser players hold their seat per tab
+
+**Context.** The Phase 4 gate needs three participants; the web app had no game screens, and
+web sign-in (ADR-0010) is not built yet.
+
+**Decision.** The web app gets `/join` (`?code=` prefill) and `/room/[id]`, using the same REST
+and socket protocol as the phone. The player token is kept in that tab's `sessionStorage`, so
+each tab is its own player, a reload keeps the seat and closing the tab leaves no credential
+behind. The room page is `noindex`.
+
+**Consequences.** Anyone can test or play from a laptop without installing the app; a browser
+seat cannot move to another tab or device (joining again takes a new seat).

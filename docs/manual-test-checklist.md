@@ -545,6 +545,161 @@ Timings below are server timings; the countdown on the phone follows the server 
 | Overall | ACCEPTED — playing, scoring, timeouts and quitting confirmed on the phone; the product owner continued to Phase 4. Not confirmed on the phone: a game to the end, history/Trending, continue after restart, offline retry — carried into the Phase 4 regression list |
 | Open issues | MT-MOBILE-005 still blocked on the Expo account login |
 
+---
+
+## Phase 4 — Rooms + realtime foundation (CRITICAL gate: 3 devices)
+
+Live questions come in Phase 5; this gate proves that rooms, presence, start and reconnect are
+reliable on real devices. Covers the lobby part of MT-GAME-001 (create), -002 (join), -006
+(reconnect) and -007 (host leaves); those are run again with questions in Phase 5.
+
+**Devices**
+
+| | Device | How |
+| --- | --- | --- |
+| **A** | Android phone, Expo Go | the Hangster project (Metro was restarted for Phase 4 — open it again) |
+| **B** | Laptop browser | http://localhost:3000/join |
+| **C** | A second phone/tablet, or a second browser window on the laptop (Edge, or a Chrome incognito window) | phone: http://192.168.1.173:3000/join (Node must be allowed through the firewall, see MT-WEB-002) · laptop: http://localhost:3000/join |
+
+Each browser **tab** is its own player. Running: Docker (database, Redis), backend, Metro and
+`npm run dev` in `apps/web`.
+
+### MT-ROOM-001 — Host a room
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Signed in or not |
+| Steps | 1. On A: Home → **World Capitals** → **Play with friends** 2. Check the name (signed in: your profile name), choose an avatar → **Create room** 3. Tap **Share code**, then close the share sheet |
+| Expected result | 1. *Host a game* sheet 2. The lobby: *Room code* with 6 digits (e.g. *483 921*), *Players 1 / 20*, your row with *Host*, *You*, *Online*; **Start game** disabled with *At least 2 players are needed to start.* 3. The Android share sheet with *Join my Hangster game! … enter 483921* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | Write the code down for the next tests |
+
+### MT-ROOM-002 — Two more players join (3 devices)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-ROOM-001: A is in the lobby |
+| Steps | 1. On B: enter the code, name **Laptop**, pick an avatar → **Join** 2. On C: the same with the name **Second** 3. Look at all three screens |
+| Expected result | 1. B opens the room: the same code, *Waiting for the host to start…* 2.–3. Within about a second every device shows *Players 3 / 20* with the same three players in the same order (host first), all *Online*; A's **Start game** is enabled. B and C have no start button |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-ROOM-003 — Join refusals
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-ROOM-002 (room in the lobby) |
+| Steps | Open a new browser tab with http://localhost:3000/join and try: 1. code **12a** 2. code **000000** with any name 3. the right code with the name **laptop** (lower case) |
+| Expected result | 1. *Enter the 6-digit code.* 2. *No open room uses this code.* 3. *Someone in this room already uses this name.* — nobody new appears on A, B, C |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | The same messages appear on the phone: Home → **Join a game** |
+
+### MT-ROOM-004 — Presence: background, reload
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-ROOM-002 |
+| Steps | 1. On A press the Android Home button, wait 10 s 2. Return to Expo Go 3. On B reload the page (F5) |
+| Expected result | 1. B and C show the host *Offline* within about 2 seconds 2. *Online* again within a few seconds; the lobby on A is unchanged 3. B comes back to the same room as the same player (no duplicate *Laptop*); A and C may show *Laptop* briefly *Offline*, then *Online* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | Leaving the app counts as offline, but the player keeps the seat |
+
+### MT-ROOM-005 — Reconnect after losing the network
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-ROOM-002 |
+| Steps | 1. On A turn on airplane mode 2. While A is offline, open one more browser window and join with the name **Late** 3. After about 30 s turn airplane mode off on A, keep the lobby open |
+| Expected result | 1. Within about 30 s A shows *Connection lost — reconnecting…*; within about a minute B and C show the host *Offline* (the server only notices a silent network loss through its keep-alive) 2. B and C show *Late* (4 players) 3. Within about 10 s A reconnects by itself: the notice goes away, A shows *Players 4 / 20* including *Late*, and B/C show the host *Online* again — no restart or pull-to-refresh needed |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | Also try switching A between Wi-Fi and mobile data if mobile data can reach the PC (usually it can't — then skip) |
+
+### MT-ROOM-006 — A player leaves
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-ROOM-005 |
+| Steps | In the *Late* window: **Leave room** → confirm |
+| Expected result | That window shows *You left the room.*; A, B and C drop *Late* immediately (*Players 3 / 20*) |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-ROOM-007 — Start: everybody moves together
+
+| Field | Value |
+| --- | --- |
+| Preconditions | 3 players in the lobby |
+| Steps | 1. On A tap **Start game** 2. Watch all three screens side by side 3. Open another tab with /join and the same code |
+| Expected result | 1.–2. All devices show *Starting in* 3 … 2 … 1 and switch to *The game has started!* at the same moment (within about half a second of each other), with the same players 3. *This game has already started.* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | The device clocks don't matter: the countdown follows the server time |
+
+### MT-ROOM-008 — The host closes the room
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A new room hosted on A, B joined |
+| Steps | 1. On A tap **✕** → *Close this room?* → **Stay** 2. Tap **✕** → **Close room** 3. On B join again with the same code |
+| Expected result | 1. Nothing changes 2. A leaves the room; B shows *The host closed the room.* within about a second 3. *No open room uses this code.* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-ROOM-009 — Back to the room after leaving the screen or closing the app
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A new room hosted on A, B joined |
+| Steps | 1. On A press Android back (out of the lobby) 2. On Home tap **Back to your room** 3. Swipe Expo Go away completely, reopen the project, tap **Back to your room** again |
+| Expected result | 1. Home shows *Back to your room · Room 483921*; B shows the host *Offline* 2.–3. The same lobby with the same code and players; B shows the host *Online* again |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | Close the room afterwards (MT-ROOM-008) |
+
+### Carried over from Phases 0–3 (regression)
+
+| ID | Short check | Pass/Fail |
+| --- | --- | --- |
+| MT-INFRA-001 | Backend, Docker, Metro running; Settings → System status all green | |
+| MT-DISCOVER-006 | Backend stopped → message within ~10 s, content kept; backend back → *Check again* recovers | |
+| MT-DISCOVER-007 | Admin archive → quiz gone from Home after returning to it | |
+| MT-SOLO-001 | A solo game played to the end, summary shown | |
+| MT-SOLO-005 | Continue a solo game after closing Expo Go | |
+| MT-SOLO-007 | History and Trending after a finished game (signed in) | |
+| MT-SOLO-009 | Airplane mode while answering → *Try again* works | |
+| MT-MOBILE-005 | EAS development build — **needs your Expo account login** | BLOCKED |
+
+### Known issues going into the gate
+
+1. Presence counts open sockets per player. If the backend process is stopped or restarted
+   while sockets are open (e.g. `runserver` reloading after a code change), those players can
+   stay *Online*. Don't restart the backend during these tests; if it happens, open a new room.
+   Heartbeat-based presence comes with host-disconnect handling in Phase 5.
+2. After the countdown a room stays in `countdown` (no questions until Phase 5) and keeps its
+   code until the host closes it.
+3. A host who disconnects without closing keeps the room open; the lobby is only closed after
+   12 hours, when someone tries to join it. Host grace period and transfer: Phase 5+.
+4. Rate-limited requests (sign-in, hosting, joining…) answer 500 instead of a clear error while
+   Redis is down, because the rate-limit counters live in Redis.
+5. On this PC Docker Desktop's engine stopped by itself twice on 2026-10-09 (database and Redis
+   gone; restarted by the agent). If the app suddenly says it can't reach Hangster, check
+   Docker Desktop first.
+
+## Phase 4 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date | |
+| Overall | NOT RUN |
+| Open issues | |
+
 ## Planned test IDs (later phases)
 
 MT-GAME-001 Create room · MT-GAME-002 Join room · MT-GAME-003 Three-player

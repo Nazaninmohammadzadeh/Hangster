@@ -3,8 +3,9 @@
 A worldwide social quiz and party-game platform: quiz night, party games, friend quizzes and
 couple games in one place. Create a room, share a 6-digit code, play together.
 
-> **Status: Phase 3 — solo classic quiz.** Phases 0–1 accepted; the Phase 2 manual gate was
-> deferred by the product owner and is run together with the Phase 3 gate.
+> **Status: Phase 4 — rooms and realtime foundation** (host a room, join with a 6-digit code
+> from the app or a browser, lobby with presence, synchronized start, reconnect), waiting for
+> its 3-device manual gate. Phases 0–3 accepted.
 > The product specification is [`docs/master-plan.md`](docs/master-plan.md); phases are
 > completed one at a time and each ends at a manual test gate
 > ([`docs/manual-test-checklist.md`](docs/manual-test-checklist.md)).
@@ -32,6 +33,8 @@ backend/           Django project
   config/          settings (base/dev/test/prod), urls, asgi, websocket routing
   apps/core/       health checks, server clock, realtime protocol helpers
   apps/accounts/   users, profiles, sessions (rotating refresh tokens), auth API, password reset
+  apps/quizzes/    game mode registry, catalog, discovery, seed content
+  apps/games/      solo games, live rooms, game socket
 docs/              architecture, protocol, game engine, testing, decisions, master plan
 docker-compose.yml PostgreSQL + Redis for local development
 ```

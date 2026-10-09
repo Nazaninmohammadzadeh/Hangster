@@ -1,8 +1,9 @@
 # Realtime protocol (WebSocket)
 
-Version: **1**. Implemented in Phase 0: the envelope, error format, close codes and the
-`/ws/health/` diagnostics socket. Game events are specified here *before* they are built
-(Phases 4–10); add or change an event here first, then implement it.
+Version: **1**. Implemented: the envelope, error format, close codes and the `/ws/health/`
+diagnostics socket (Phase 0); the live room socket `/ws/games/<id>/` with auth, state sync,
+presence and heartbeat (Phase 4). Later game events are specified here *before* they are
+built (Phases 5–10); add or change an event here first, then implement it.
 
 ## Transport
 
@@ -67,7 +68,9 @@ Infrastructure failures are reported as error events rather than closing the soc
 
 Redis connections used by the channel layer are self-healing (health check before reuse +
 reconnect-and-retry, see `backend/config/redis_options.py`), so a Redis restart or failover
-does not require restarting the application.
+does not require restarting the application. Their socket timeout (15 s) must stay longer
+than the channel layer's blocking receive (5 s); otherwise every idle consumer crashes with
+1011 (ADR-0032).
 
 ## Close codes
 
@@ -75,10 +78,14 @@ does not require restarting the application.
 | ---- | ------------------------------- | ----------------------------------- |
 | 1000 | normal closure                  | —                                   |
 | 1006 | abnormal (network loss)         | reconnect with backoff, then resync |
-| 4404 | unknown endpoint                | do not retry (client bug)           |
-| 4401 | not authenticated *(planned P4)*| refresh credentials, then retry     |
-| 4403 | not allowed in this game *(planned P4)* | stop; show message          |
-| 4410 | game finished / expired *(planned P4)* | stop; show final results     |
+| 1011 | server error                    | reconnect with backoff, then resync |
+| 4404 | unknown endpoint, or unknown game on `/ws/games/` | stop (do not retry)  |
+| 4401 | not authenticated: no/invalid `game.auth` within 10 s, or a token that is not a player of this game | stop; the seat is gone — join again |
+| 4403 | not allowed in this game (the player left, or the game is not a live room) | stop; show message |
+| 4410 | game over (finished, abandoned or cancelled) — sent right after the final `game.state_sync` | stop; show the final state |
+
+Clients treat 4401, 4403, 4404 and 4410 as final and never reconnect after them; every other
+close (including 1006/1011) reconnects with backoff 1 → 2 → 4 → 8 → 10 s.
 
 The server accepts the handshake before closing with a 44xx code, because browsers and React
 Native cannot read the HTTP status of a rejected handshake (they only see 1006).
@@ -98,21 +105,49 @@ The pong is routed through the channel layer, so a pong proves socket + consumer
 Clients estimate their clock offset as `server_time − (sent_at + received_at) / 2` — the same
 technique the game timer uses.
 
-## Endpoint: `/ws/games/<session_id>/` (planned, Phase 4)
+## Endpoint: `/ws/games/<session_id>/` (implemented, Phase 4)
 
-Connection carries a credential (account token or guest player token) — never in logs. On
-connect the server sends `game.state_sync` with the authoritative state; reconnecting clients
-always rely on it rather than replaying missed events.
+One socket per player and device for a **live room** (`kind: "live"`). Seats are taken over
+REST first (`POST /api/games/live/` or `/api/games/join/`, see [api.md](api.md)); the socket
+only carries the seat's player token. Implementation: `backend/apps/games/consumers.py`.
 
-### Event registry (planned)
+1. **Authenticate in the first message.** The client connects, then sends
+   `{"type": "game.auth", "request_id": "auth", "payload": {"token": "<player token>"}}`.
+   The token never goes into the URL, so it never lands in access logs. Anything else before
+   a valid `game.auth`, or nothing within 10 s, closes the socket with 4401 (4404 if the game
+   does not exist).
+2. **State sync.** After auth the server marks the player online and sends
+   `game.state_sync` (echoing the auth `request_id`) — the same object `GET /api/games/<id>/`
+   returns, as this player may see it. Every committed change in the room (join, leave,
+   presence, start, close) sends every connected player a new `game.state_sync`.
+3. **Presence.** A player is `online` while at least one of their sockets is authenticated.
+   Closing the socket (or the connection dropping) marks them offline for everyone. Clients
+   keep the socket only while the room screen is shown and the app is in the foreground, so
+   a phone in the background appears offline.
+4. **Reconnect = resync.** A reconnecting client authenticates again and gets the current
+   state; nothing is replayed. Events carry the session `seq`; clients keep the highest
+   `seq` they have seen and ignore older ones.
+5. **Heartbeat.** Clients send `game.ping` every 20 s; the server answers `game.pong`
+   `{ "server_time" }`. No pong within 10 s → the client closes the socket and reconnects
+   (this replaces connections that died silently, e.g. after airplane mode).
+
+Room changes reach the sockets through the Channels group `game.<session_id>`: the change is
+committed, then (`transaction.on_commit`) a `game.changed` notice goes to the group, and each
+consumer sends its own player a fresh `game.state_sync` — so a player only ever receives the
+state as they may see it. The socket that caused a presence change skips the notice and gets
+the state directly.
+
+### Event registry
 
 | Type                  | Direction | Purpose / key payload fields                                          | Phase |
 | --------------------- | --------- | --------------------------------------------------------------------- | ----- |
-| `game.state_sync`     | S → C     | full current state for this player: `state`, `players`, current `question`, `ends_at`, `scores`, `last_seq` | 4 |
-| `lobby.updated`       | S → C     | `players[]`, `host_id`, `max_players`                                 | 4     |
-| `player.joined`       | S → C     | `player { id, nickname, avatar }`                                     | 4     |
-| `player.left`         | S → C     | `player_id`, `reason`                                                 | 4     |
-| `game.countdown`      | S → C     | `starts_at`                                                           | 5     |
+| `game.auth`           | C → S     | `{ token }` — must be the first message                               | 4 ✅  |
+| `game.state_sync`     | S → C     | full current state for this player (the REST game object): `state`, `seq`, `room { code, max_players, min_players, countdown_ends_at }`, `players [{ id, nickname, avatar, is_host, online }]`, `me { id, is_host, left }`, `question`, `result`, `summary`, `server_time` | 4 ✅ |
+| `game.ping`           | C → S     | `{}` (with `request_id`)                                              | 4 ✅  |
+| `game.pong`           | S → C     | `{ server_time }` (echoes `request_id`)                               | 4 ✅  |
+| `game.error`          | S → C     | `{ code, message }` (`unknown_type`, `channel_layer_unavailable`, envelope errors) | 4 ✅ |
+| ~~`lobby.updated`~~, ~~`player.joined`~~, ~~`player.left`~~ | S → C | superseded by `game.state_sync` (ADR-0031) | — |
+| ~~`game.countdown`~~  | S → C     | superseded by `room.countdown_ends_at` in `game.state_sync` (ADR-0031) | — |
 | `question.started`    | S → C     | `question_id`, `number`, `total`, `text`, `options[]`, `image_url?`, `started_at`, `ends_at`, `mode_config` | 5 |
 | `answer.submitted`    | S → C     | to the answering player: accepted / rejected + reason                 | 5     |
 | `answer.locked`       | S → C     | to everyone: `answered_count` (never who chose what before the end)   | 5     |
@@ -120,7 +155,6 @@ always rely on it rather than replaying missed events.
 | `results.ready`       | S → C     | per-player result for the question (points, correct, streak)          | 5     |
 | `leaderboard.updated` | S → C     | ranked `{ player_id, score, delta }[]`                                | 5     |
 | `game.finished`       | S → C     | final standings, mode-specific summary                                | 5     |
-| `game.error`          | S → C     | `{ code, message }`                                                   | 4     |
-| `game.start`          | C → S     | host only                                                             | 4     |
+| ~~`game.start`~~      | C → S     | replaced by `POST /api/games/<id>/start/` (host only, ADR-0031)       | —     |
 | `answer.submit`       | C → S     | `question_id`, mode-specific answer; validated server-side            | 5     |
 | `game.next`           | C → S     | host only: advance after results                                      | 5     |
