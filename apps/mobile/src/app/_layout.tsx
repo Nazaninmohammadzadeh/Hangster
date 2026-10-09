@@ -75,6 +75,8 @@ export default function RootLayout() {
           <Stack.Screen name="sign-up" options={modal(t('auth.signUp.title'))} />
           <Stack.Screen name="forgot-password" options={modal(t('auth.forgot.title'))} />
           <Stack.Screen name="edit-profile" options={modal(t('profile.editTitle'))} />
+          <Stack.Screen name="join" options={modal(t('room.joinTitle'))} />
+          <Stack.Screen name="host/[slug]" options={modal(t('room.hostTitle'))} />
           <Stack.Screen name="quiz/[slug]" options={detail} />
           <Stack.Screen name="category/[slug]" options={detail} />
           {/* Full screen; leaving by back keeps the game resumable, ✕ quits it. */}

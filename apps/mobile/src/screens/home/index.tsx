@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ContinueGameCard } from '@/components/continue-game-card';
 import { LoadError } from '@/components/load-error';
@@ -79,6 +80,8 @@ export function Home() {
           </View>
 
           <ContinueGameCard />
+
+          <Button label={t('home.join')} onPress={() => router.push('/join')} />
 
           <Pressable
             accessibilityRole="button"

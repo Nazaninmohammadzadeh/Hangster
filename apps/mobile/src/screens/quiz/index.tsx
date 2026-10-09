@@ -156,15 +156,15 @@ function QuizDetails({ quiz }: { quiz: QuizDetail }) {
         </View>
 
         <View style={styles.play}>
-          {quiz.is_solo_playable ? (
-            <PlaySolo slug={quiz.slug} />
-          ) : (
-            <>
-              {/* Rooms arrive in Phase 4; the button says so instead of failing. */}
-              <Button label={t('quiz.playWithFriends')} disabled />
-              <Notice tone="info" message={t('quiz.roomsComingSoon')} />
-            </>
-          )}
+          {quiz.is_solo_playable ? <PlaySolo slug={quiz.slug} /> : null}
+          <Button
+            label={t('quiz.playWithFriends')}
+            variant={quiz.is_solo_playable ? 'secondary' : 'primary'}
+            onPress={() => router.push({ pathname: '/host/[slug]', params: { slug: quiz.slug } })}
+          />
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.textCenter}>
+            {t('quiz.playWithFriendsHint')}
+          </ThemedText>
         </View>
       </ScrollView>
     </ThemedView>

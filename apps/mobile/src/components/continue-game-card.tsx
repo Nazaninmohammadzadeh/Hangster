@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useGame } from '@/hooks/use-game';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError } from '@/lib/api/client';
+import { OVER_STATES } from '@/lib/api/games';
 import {
   clearActiveGame,
   loadActiveGame,
@@ -41,18 +42,19 @@ function ContinueGame({ game }: { game: ActiveGame }) {
   }, [gone, game.id]);
 
   const data = state.data;
-  if (!data || (data.state !== 'question_active' && data.state !== 'question_ended')) {
+  if (!data || OVER_STATES.includes(data.state) || data.me.left) {
     return null;
   }
-  const progress = t('play.questionOf', {
-    number: data.question_number,
-    count: data.question_count,
-  });
+  const inRoom = data.kind === 'live' && data.room !== null;
+  const title = inRoom ? t('room.backToRoom') : t('play.continue');
+  const progress = inRoom
+    ? t('room.roomCode', { code: data.room?.code })
+    : t('play.questionOf', { number: data.question_number, count: data.question_count });
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${t('play.continue')}: ${data.quiz.title}, ${progress}`}
+      accessibilityLabel={`${title}: ${data.quiz.title}, ${progress}`}
       onPress={() => router.push({ pathname: '/play/[id]', params: { id: game.id } })}
       style={({ pressed }) => [
         styles.card,
@@ -62,7 +64,7 @@ function ContinueGame({ game }: { game: ActiveGame }) {
       <QuizCoverArt cover={data.quiz.cover} size="sm" />
       <View style={styles.text}>
         <ThemedText type="smallBold" themeColor="primary">
-          {t('play.continue')}
+          {title}
         </ThemedText>
         <ThemedText type="defaultBold" numberOfLines={1}>
           {data.quiz.title}

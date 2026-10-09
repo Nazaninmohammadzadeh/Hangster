@@ -24,7 +24,8 @@
       "trending": "Trending",
       "new": "New"
     },
-    "empty": "Nothing to play yet. New quizzes are on their way."
+    "empty": "Nothing to play yet. New quizzes are on their way.",
+    "join": "Join a game"
   },
   "discover": {
     "title": "Discover",
@@ -80,12 +81,12 @@
     "openCategory": "Category: {{name}}",
     "playSolo": "Play solo",
     "playWithFriends": "Play with friends",
-    "roomsComingSoon": "Live games with friends are coming soon: one person hosts a room and everyone joins with a code.",
     "notFound": {
       "title": "Quiz not found",
       "description": "It may be private, unpublished or removed.",
       "action": "Browse quizzes"
-    }
+    },
+    "playWithFriendsHint": "Host a room: friends join on their phones with a code."
   },
   "play": {
     "quit": "Quit game",
@@ -124,6 +125,42 @@
       "description": "It was started on another device or has ended."
     },
     "continue": "Continue playing"
+  },
+  "room": {
+    "joinTitle": "Join a game",
+    "joinSubtitle": "Enter the 6-digit code shown on the host's screen.",
+    "code": "Room code",
+    "nickname": "Your name in the game",
+    "avatar": "Avatar",
+    "joinButton": "Join",
+    "hostTitle": "Host a game",
+    "hostSubtitle": "Create a room for {{quiz}}. Friends join with the code — no account needed.",
+    "create": "Create room",
+    "share": "Share code",
+    "shareMessage": "Join my Hangster game! Open the app, tap \"Join a game\" and enter {{code}}.",
+    "players": "Players {{count}} / {{max}}",
+    "host": "Host",
+    "you": "You",
+    "online": "Online",
+    "offline": "Offline",
+    "start": "Start game",
+    "needPlayers": "At least {{count}} players are needed to start.",
+    "waitingForHost": "Waiting for the host to start…",
+    "leave": "Leave room",
+    "close": "Close room",
+    "leaveTitle": "Leave this room?",
+    "leaveMessage": "You can join again with the code until the game starts.",
+    "closeTitle": "Close this room?",
+    "closeMessage": "Everyone in the room will be sent out.",
+    "stay": "Stay",
+    "reconnecting": "Connection lost — reconnecting…",
+    "startsIn": "Starting in",
+    "started": "The game has started!",
+    "startedNote": "Live questions arrive in the next update. For now this checks that every device moves on together.",
+    "closedByHost": "The host closed the room.",
+    "youLeft": "You left the room.",
+    "backToRoom": "Back to your room",
+    "roomCode": "Room {{code}}"
   },
   "games": {
     "title": "Games",
@@ -250,7 +287,15 @@
       "not_current_question": "This question is over.",
       "invalid_option": "That answer isn't one of the options.",
       "game_over": "This game has ended.",
-      "not_found": "Not found."
+      "not_found": "Not found.",
+      "room_not_found": "No open room uses this code.",
+      "room_full": "This room is full.",
+      "game_already_started": "This game has already started.",
+      "nickname_taken": "Someone in this room already uses this name.",
+      "not_host": "Only the host can do this.",
+      "not_enough_players": "More players need to join first.",
+      "not_allowed_in_this_game": "This isn't available in this game.",
+      "invalid_room_code": "Enter the 6-digit code."
     }
   },
   "status": {

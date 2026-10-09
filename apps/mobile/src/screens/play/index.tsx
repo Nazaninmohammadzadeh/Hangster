@@ -30,6 +30,7 @@ import { loadActiveGame, useActiveGameStore } from '@/lib/games/active-game';
 
 import { AnswerOptions } from './answer-options';
 import { GameSummary } from './game-summary';
+import { LiveRoom } from './live-room';
 import { ResultBanner } from './result-banner';
 import { TimerBar } from './timer-bar';
 
@@ -99,6 +100,9 @@ function GameView({
   credential: GameCredential | null;
   onLeave: () => void;
 }) {
+  if (game.kind === 'live') {
+    return <LiveRoom game={game} credential={credential} onLeave={onLeave} />;
+  }
   if (game.state === 'finished') {
     return <Finished game={game} onLeave={onLeave} />;
   }
