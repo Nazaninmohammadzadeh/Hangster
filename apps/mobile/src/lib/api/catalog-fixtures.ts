@@ -45,6 +45,7 @@ export function quizDetail(overrides: Partial<QuizDetail> = {}): QuizDetail {
     estimated_duration_seconds: 200,
     is_social: false,
     is_solo_playable: true,
+    is_live_playable: true,
     min_players: 1,
     status: 'published',
     visibility: 'public',

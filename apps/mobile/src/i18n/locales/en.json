@@ -86,7 +86,8 @@
       "description": "It may be private, unpublished or removed.",
       "action": "Browse quizzes"
     },
-    "playWithFriendsHint": "Host a room: friends join on their phones with a code."
+    "playWithFriendsHint": "Host a room: friends join on their phones with a code.",
+    "liveComingSoon": "Live games of this kind are coming soon."
   },
   "play": {
     "quit": "Quit game",
@@ -155,12 +156,13 @@
     "stay": "Stay",
     "reconnecting": "Connection lost — reconnecting…",
     "startsIn": "Starting in",
-    "started": "The game has started!",
-    "startedNote": "Live questions arrive in the next update. For now this checks that every device moves on together.",
     "closedByHost": "The host closed the room.",
     "youLeft": "You left the room.",
     "backToRoom": "Back to your room",
-    "roomCode": "Room {{code}}"
+    "roomCode": "Room {{code}}",
+    "getReady": "Get ready…",
+    "screenHost": "{{name}} runs the game on a shared screen.",
+    "hostOffline": "The host is offline. The game starts when they are back."
   },
   "games": {
     "title": "Games",
@@ -325,5 +327,29 @@
     "latency": "{{ms}} ms",
     "offset": "{{sign}}{{ms}} ms",
     "notAvailable": "—"
+  },
+  "live": {
+    "answered": "{{count}} of {{total}} answered",
+    "locked": "Answer locked in. Waiting for the others…",
+    "waitingForResults": "Time's up! Waiting for the results…",
+    "distribution": "How everyone answered",
+    "answerCount_one": "{{count}} answer",
+    "answerCount_other": "{{count}} answers",
+    "leaderboardIn": "Leaderboard in {{seconds}} s",
+    "finalResultsIn": "Final results in {{seconds}} s",
+    "nextQuestionIn": "Next question in {{seconds}} s",
+    "showLeaderboard": "Show leaderboard",
+    "nextQuestion": "Next question",
+    "seeFinalResults": "See final results",
+    "leaderboard": "Leaderboard",
+    "afterQuestion": "After question {{number}} of {{count}}",
+    "finalResults": "Final results",
+    "youWon": "You won! 🏆",
+    "yourPlace": "You finished #{{rank}}",
+    "yourScore": "{{score}} points · {{correct}} of {{count}} correct",
+    "standing": "#{{rank}} {{name}}, {{score}} points",
+    "points": "{{score}} pts",
+    "delta": "+{{points}}",
+    "you": "You"
   }
 }

@@ -163,7 +163,7 @@ describe('QuizScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
-  it('offers party games only with friends, in a room', async () => {
+  it('offers party games only with friends, once their live play exists', async () => {
     getQuiz.mockResolvedValue(
       quizDetail({
         slug: 'most-likely-to-friends',
@@ -171,6 +171,7 @@ describe('QuizScreen', () => {
         game_mode: 'most_likely_to',
         is_social: true,
         is_solo_playable: false,
+        is_live_playable: false,
         min_players: 3,
         play_count: 1250,
         is_official: false,
@@ -188,14 +189,12 @@ describe('QuizScreen', () => {
     expect(screen.getByLabelText('Players: 3+ players')).toBeOnTheScreen();
     expect(screen.getByLabelText('Plays: 1,250')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Play solo' })).not.toBeOnTheScreen();
-    expect(screen.getByText(/friends join on their phones with a code/)).toBeOnTheScreen();
+    expect(screen.getByText('Live games of this kind are coming soon.')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Play with friends' }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/host/[slug]',
-      params: { slug: 'most-likely-to-friends' },
-    });
+    expect(screen.getByRole('button', { name: 'Play with friends' })).toBeDisabled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it('opens the quiz category', async () => {

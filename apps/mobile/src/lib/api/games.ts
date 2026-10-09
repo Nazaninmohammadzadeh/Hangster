@@ -14,17 +14,22 @@ import type { CategoryRef, GameMode, Page, QuizCover } from './catalog';
 import { apiRequest, type ApiRequestOptions } from './client';
 
 /**
- * `lobby`/`countdown`: live rooms before the first question. `abandoned`: the player quit
- * (solo) or the host closed the room. `cancelled`: the quiz was removed meanwhile.
+ * `lobby`/`countdown`: live rooms before the first question; `leaderboard`: live rooms
+ * between questions. `abandoned`: the player quit (solo) or the host closed the room.
+ * `cancelled`: the quiz was removed meanwhile.
  */
 export type GameStateName =
   | 'lobby'
   | 'countdown'
   | 'question_active'
   | 'question_ended'
+  | 'leaderboard'
   | 'finished'
   | 'abandoned'
   | 'cancelled';
+
+/** Live phases the host may end early. */
+export type SkippablePhase = 'question_ended' | 'leaderboard';
 
 export const OVER_STATES: readonly GameStateName[] = ['finished', 'abandoned', 'cancelled'];
 export type Outcome = 'correct' | 'wrong' | 'timeout';
@@ -41,6 +46,10 @@ export type GameQuestion = {
   options: GameOption[];
   started_at: string;
   ends_at: string;
+  /** This player's own choice (nobody sees anyone else's before the question ends). */
+  selected_option: string | null;
+  answered_count: number;
+  player_count: number;
 };
 
 export type QuestionResult = {
@@ -68,15 +77,6 @@ export type GameQuizInfo = {
   category: CategoryRef;
 };
 
-export type RoomInfo = {
-  /** 6 digits players join with. */
-  code: string;
-  max_players: number;
-  min_players: number;
-  /** Set when the host starts: the first question opens then (live questions: Phase 5). */
-  countdown_ends_at: string | null;
-};
-
 export type RoomPlayer = {
   id: string;
   nickname: string;
@@ -84,6 +84,33 @@ export type RoomPlayer = {
   is_host: boolean;
   /** Connected over the WebSocket right now. */
   online: boolean;
+};
+
+export type RoomInfo = {
+  /** 6 digits players join with. */
+  code: string;
+  max_players: number;
+  min_players: number;
+  /** `plays: false`: the host runs the game on a shared screen and is not a player. */
+  host: (RoomPlayer & { plays: boolean }) | null;
+};
+
+/** Everyone may see this once a live question ended. */
+export type Reveal = {
+  correct_option: string;
+  explanation: string;
+  distribution: { option_id: string; count: number }[];
+};
+
+export type Standing = {
+  id: string;
+  nickname: string;
+  avatar: Avatar;
+  score: number;
+  /** Points of the last question. */
+  delta: number;
+  /** Equal scores share a rank. */
+  rank: number;
 };
 
 export type GameState = {
@@ -101,14 +128,21 @@ export type GameState = {
   started_at: string;
   finished_at: string | null;
   server_time: string;
+  /** Live rooms: when the room moves on by itself (end of the countdown, reveal or leaderboard). */
+  phase_ends_at: string | null;
   question: GameQuestion | null;
+  /** This player's result once the question ended (null for a screen host). */
   result: QuestionResult | null;
+  /** Live rooms, once the question ended: the answer and how the room answered. */
+  reveal: Reveal | null;
+  /** Live rooms: on the leaderboard and at the end. */
+  standings: Standing[] | null;
   summary: GameSummary | null;
   /** Live rooms only (null for solo games). */
   room: RoomInfo | null;
-  /** Live rooms: everyone still in the room, in joining order (empty for solo games). */
+  /** Live rooms: the players still in the room, in joining order (empty for solo games). */
   players: RoomPlayer[];
-  me: { id: string; is_host: boolean; left: boolean };
+  me: { id: string; is_host: boolean; plays: boolean; left: boolean };
 };
 
 /** Name and avatar in a room; signed-in players may leave them out to use their profile's. */
@@ -233,6 +267,20 @@ export const gamesApi = {
       ...credentialOptions(credential),
       method: 'POST',
       json: { after },
+    });
+  },
+
+  /** Live rooms, host only: end the reveal or leaderboard of question `after` now (idempotent). */
+  skip(
+    id: string,
+    credential: GameCredential,
+    after: number,
+    phase: SkippablePhase,
+  ): Promise<GameState> {
+    return gameRequest<GameState>(`/api/games/${id}/next/`, {
+      ...credentialOptions(credential),
+      method: 'POST',
+      json: { after, phase },
     });
   },
 

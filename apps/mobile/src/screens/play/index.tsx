@@ -29,13 +29,11 @@ import { useAuthStore } from '@/lib/auth/auth-store';
 import { loadActiveGame, useActiveGameStore } from '@/lib/games/active-game';
 
 import { AnswerOptions } from './answer-options';
+import { RECHECK_AFTER_DEADLINE_MS } from './constants';
 import { GameSummary } from './game-summary';
 import { LiveRoom } from './live-room';
 import { ResultBanner } from './result-banner';
 import { TimerBar } from './timer-bar';
-
-/** When the device's countdown ends, ask the server: it closes the question (after its grace). */
-export const RECHECK_AFTER_DEADLINE_MS = 1_000;
 
 /** "The game moved on" errors: the server's current state answers them. */
 const STALE_CODES = new Set(['too_late', 'already_answered', 'not_current_question', 'game_over']);

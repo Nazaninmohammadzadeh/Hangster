@@ -1,6 +1,6 @@
 /** Game payloads for automated tests (shapes match docs/api.md). Never used by the app. */
 
-import type { GameState, QuestionResult, RoomPlayer } from './games';
+import type { GameState, QuestionResult, RoomPlayer, Standing } from './games';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -33,6 +33,7 @@ export function activeGame(overrides: Partial<GameState> = {}): GameState {
     started_at: iso(now),
     finished_at: null,
     server_time: iso(now),
+    phase_ends_at: null,
     question: {
       number: 1,
       type: 'multiple_choice',
@@ -43,12 +44,17 @@ export function activeGame(overrides: Partial<GameState> = {}): GameState {
       options: OPTIONS,
       started_at: iso(now),
       ends_at: iso(now + 20_000),
+      selected_option: null,
+      answered_count: 0,
+      player_count: 1,
     },
     result: null,
+    reveal: null,
+    standings: null,
     summary: null,
     room: null,
     players: [],
-    me: { id: 'p1', is_host: false, left: false },
+    me: { id: 'p1', is_host: false, plays: true, left: false },
     ...overrides,
   };
 }
@@ -79,11 +85,82 @@ export function lobbyGame(overrides: Partial<GameState> = {}): GameState {
     question_number: 0,
     question_count: 10,
     question: null,
-    room: { code: '483921', max_players: 20, min_players: 2, countdown_ends_at: null },
+    room: { code: '483921', max_players: 20, min_players: 2, host: { ...HOST, plays: true } },
     players: [HOST, GUEST],
-    me: { id: 'p1', is_host: true, left: false },
+    me: { id: 'p1', is_host: true, plays: true, left: false },
     ...overrides,
   });
+}
+
+/** A live room on question `number` (of 3), open for 20 s, seen by the host. */
+export function liveQuestion(number = 1, overrides: Partial<GameState> = {}): GameState {
+  const now = Date.now();
+  const base = lobbyGame();
+  return {
+    ...base,
+    state: 'question_active',
+    seq: 10 + number * 3,
+    question_number: number,
+    question_count: 3,
+    question: {
+      number,
+      type: 'multiple_choice',
+      text: `Question ${number}?`,
+      image_url: '',
+      time_limit_seconds: 20,
+      points: 1000,
+      options: OPTIONS,
+      started_at: iso(now),
+      ends_at: iso(now + 20_000),
+      selected_option: null,
+      answered_count: 0,
+      player_count: 2,
+    },
+    ...overrides,
+  };
+}
+
+/** The reveal after a live question: the host answered `selected` (o1 is right). */
+export function liveReveal(game: GameState, selected: string | null, points: number): GameState {
+  const question = game.question!;
+  const outcome = selected === null ? 'timeout' : selected === 'o1' ? 'correct' : 'wrong';
+  return {
+    ...game,
+    state: 'question_ended',
+    seq: game.seq + 1,
+    score: game.score + points,
+    phase_ends_at: iso(Date.now() + 6_000),
+    question: { ...question, selected_option: selected, answered_count: 2 },
+    result: { outcome, selected_option: selected, correct_option: 'o1', points, explanation: '' },
+    reveal: {
+      correct_option: 'o1',
+      explanation: '',
+      distribution: [
+        { option_id: 'o1', count: 1 },
+        { option_id: 'o2', count: 1 },
+        { option_id: 'o3', count: 0 },
+        { option_id: 'o4', count: 0 },
+      ],
+    },
+  };
+}
+
+export const STANDINGS: Standing[] = [
+  { id: 'p2', nickname: 'Ali', avatar: GUEST.avatar, score: 1830, delta: 950, rank: 1 },
+  { id: 'p1', nickname: 'Naz', avatar: HOST.avatar, score: 820, delta: 0, rank: 2 },
+];
+
+export function liveLeaderboard(game: GameState): GameState {
+  return {
+    ...game,
+    state: 'leaderboard',
+    seq: game.seq + 1,
+    phase_ends_at: iso(Date.now() + 5_000),
+    question: null,
+    result: null,
+    reveal: null,
+    standings: STANDINGS,
+  };
 }
 
 export function endedGame(
@@ -128,6 +205,9 @@ export function secondQuestion(game: GameState): GameState {
       ],
       started_at: iso(now),
       ends_at: iso(now + 20_000),
+      selected_option: null,
+      answered_count: 0,
+      player_count: 1,
     },
   };
 }

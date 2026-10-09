@@ -160,10 +160,11 @@ function QuizDetails({ quiz }: { quiz: QuizDetail }) {
           <Button
             label={t('quiz.playWithFriends')}
             variant={quiz.is_solo_playable ? 'secondary' : 'primary'}
+            disabled={!quiz.is_live_playable}
             onPress={() => router.push({ pathname: '/host/[slug]', params: { slug: quiz.slug } })}
           />
           <ThemedText type="caption" themeColor="textSecondary" style={styles.textCenter}>
-            {t('quiz.playWithFriendsHint')}
+            {quiz.is_live_playable ? t('quiz.playWithFriendsHint') : t('quiz.liveComingSoon')}
           </ThemedText>
         </View>
       </ScrollView>

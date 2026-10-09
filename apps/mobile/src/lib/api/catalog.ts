@@ -49,6 +49,8 @@ export type QuizDetail = QuizCard & {
   estimated_duration_seconds: number;
   is_social: boolean;
   is_solo_playable: boolean;
+  /** Can be played in a live room already (each mode gets live play in its own phase). */
+  is_live_playable: boolean;
   min_players: number;
   status: 'draft' | 'published' | 'archived';
   visibility: 'public' | 'unlisted' | 'private';

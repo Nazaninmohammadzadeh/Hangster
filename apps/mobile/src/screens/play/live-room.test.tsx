@@ -72,12 +72,7 @@ describe('Live room', () => {
     const starting = lobbyGame({
       state: 'countdown',
       seq: 4,
-      room: {
-        code: '483921',
-        max_players: 20,
-        min_players: 2,
-        countdown_ends_at: new Date(Date.now() + 3_000).toISOString(),
-      },
+      phase_ends_at: new Date(Date.now() + 3_000).toISOString(),
     });
     api.state.mockResolvedValue(lobbyGame());
     api.start.mockResolvedValue(starting);
@@ -91,27 +86,45 @@ describe('Live room', () => {
     expect(screen.getByText(/^[1-3]$/)).toBeOnTheScreen();
   });
 
-  it('says the game started once the countdown is over', async () => {
+  it('gets ready once the countdown is over (the server opens the question)', async () => {
     api.state.mockResolvedValue(
       lobbyGame({
         state: 'countdown',
-        me: { id: 'p2', is_host: false, left: false },
+        me: { id: 'p2', is_host: false, plays: true, left: false },
+        phase_ends_at: new Date(Date.now() - 1_000).toISOString(),
+      }),
+    );
+    await renderWithQuery(<PlayScreen id="room1" />);
+
+    expect(await screen.findByRole('header', { name: 'Get ready…' })).toBeOnTheScreen();
+  });
+
+  it('says when the host runs the game on a screen, and when the host is away', async () => {
+    api.state.mockResolvedValue(
+      lobbyGame({
+        players: [GUEST],
+        me: { id: GUEST.id, is_host: false, plays: true, left: false },
         room: {
           code: '483921',
           max_players: 20,
           min_players: 2,
-          countdown_ends_at: new Date(Date.now() - 1_000).toISOString(),
+          host: { ...HOST, nickname: 'Host', online: false, plays: false },
         },
       }),
     );
     await renderWithQuery(<PlayScreen id="room1" />);
 
-    expect(await screen.findByRole('header', { name: 'The game has started!' })).toBeOnTheScreen();
-    expect(screen.getByText(/Live questions arrive in the next update/)).toBeOnTheScreen();
+    expect(await screen.findByText('Host runs the game on a shared screen.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('The host is offline. The game starts when they are back.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Players 1 / 20' })).toBeOnTheScreen();
   });
 
   it('tells a guest to wait and shares the code', async () => {
-    api.state.mockResolvedValue(lobbyGame({ me: { id: GUEST.id, is_host: false, left: false } }));
+    api.state.mockResolvedValue(
+      lobbyGame({ me: { id: GUEST.id, is_host: false, plays: true, left: false } }),
+    );
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     const user = userEvent.setup();
     await renderWithQuery(<PlayScreen id="room1" />);
@@ -135,7 +148,11 @@ describe('Live room', () => {
   it('asks before the host closes the room, then leaves', async () => {
     api.state.mockResolvedValue(lobbyGame());
     api.leave.mockResolvedValue(
-      lobbyGame({ state: 'abandoned', seq: 9, me: { id: 'p1', is_host: true, left: true } }),
+      lobbyGame({
+        state: 'abandoned',
+        seq: 9,
+        me: { id: 'p1', is_host: true, plays: true, left: true },
+      }),
     );
     const alert = jest
       .spyOn(Alert, 'alert')
@@ -157,7 +174,10 @@ describe('Live room', () => {
 
   it('tells the players when the host closed the room', async () => {
     api.state.mockResolvedValue(
-      lobbyGame({ state: 'abandoned', me: { id: 'p2', is_host: false, left: false } }),
+      lobbyGame({
+        state: 'abandoned',
+        me: { id: 'p2', is_host: false, plays: true, left: false },
+      }),
     );
     await renderWithQuery(<PlayScreen id="room1" />);
 

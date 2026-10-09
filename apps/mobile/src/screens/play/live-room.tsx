@@ -20,13 +20,19 @@ import {
 } from '@/lib/api/games';
 import type { SocketStatus } from '@/lib/realtime/game-socket';
 
+import { LiveQuestion } from './live-question';
+import { FinalResults, Leaderboard } from './live-standings';
+
 type LiveRoomProps = {
   game: GameState;
   credential: GameCredential | null;
   onLeave: () => void;
 };
 
-/** A live room: lobby → synchronized countdown (live questions arrive in Phase 5). */
+/**
+ * A live room: lobby → synchronized countdown → questions with reveal and leaderboard →
+ * final results. Every screen shows the state the server sent last; the server moves on.
+ */
 export function LiveRoom({ game, credential, onLeave }: LiveRoomProps) {
   const { t } = useTranslation();
   const over = OVER_STATES.includes(game.state) || game.me.left;
@@ -41,6 +47,9 @@ export function LiveRoom({ game, credential, onLeave }: LiveRoomProps) {
   }
   if (game.state === 'cancelled') {
     return <RoomMessage message={t('play.cancelled')} onDone={onLeave} />;
+  }
+  if (game.state === 'finished') {
+    return <FinalResults game={game} onDone={onLeave} />;
   }
   if (!credential) {
     return <RoomMessage message={t('play.unavailable.description')} onDone={onLeave} />;
@@ -59,16 +68,13 @@ function Room({
   status: SocketStatus;
   onLeave: () => void;
 }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const room = game.room;
-  const start = useGameAction(game.id, () => gamesApi.start(game.id, credential));
+  const { t, i18n } = useTranslation();
   const leave = useGameAction(game.id, () => gamesApi.leave(game.id, credential));
-  if (!room) {
+  if (!game.room) {
     return null;
   }
   const isHost = game.me.is_host;
-  const enoughPlayers = game.players.length >= room.min_players;
+  const inPlay = game.state !== 'lobby' && game.state !== 'countdown';
 
   const confirmLeave = () => {
     const title = isHost ? t('room.closeTitle') : t('room.leaveTitle');
@@ -110,12 +116,48 @@ function Room({
           <ThemedText type="subtitle">✕</ThemedText>
         </Pressable>
         <ThemedText type="defaultBold" numberOfLines={1} style={styles.flex}>
-          {game.quiz.title}
+          {inPlay
+            ? t('play.questionOf', { number: game.question_number, count: game.question_count })
+            : game.quiz.title}
         </ThemedText>
+        {inPlay && game.me.plays ? (
+          <ThemedText type="defaultBold">
+            {t('play.score', { score: new Intl.NumberFormat(i18n.language).format(game.score) })}
+          </ThemedText>
+        ) : null}
       </View>
 
       {status === 'reconnecting' ? <Notice tone="info" message={t('room.reconnecting')} /> : null}
 
+      {game.state === 'leaderboard' ? (
+        <Leaderboard game={game} credential={credential} />
+      ) : game.question && inPlay ? (
+        // A new key per question resets the picked answer and its request.
+        <LiveQuestion
+          key={game.question.number}
+          game={game}
+          question={game.question}
+          credential={credential}
+        />
+      ) : (
+        <Lobby game={game} credential={credential} />
+      )}
+    </ScrollView>
+  );
+}
+
+/** Before the first question: the code to share, who is here, start (host) or wait. */
+function Lobby({ game, credential }: { game: GameState; credential: GameCredential }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const start = useGameAction(game.id, () => gamesApi.start(game.id, credential));
+  const room = game.room!;
+  const isHost = game.me.is_host;
+  const enoughPlayers = game.players.length >= room.min_players;
+  const host = room.host;
+
+  return (
+    <>
       {game.state === 'lobby' ? (
         <View
           style={[
@@ -140,8 +182,17 @@ function Room({
           />
         </View>
       ) : (
-        <Countdown key={room.countdown_ends_at} endsAt={room.countdown_ends_at} />
+        <Countdown key={game.phase_ends_at} endsAt={game.phase_ends_at} />
       )}
+
+      {host && !host.plays ? (
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {t('room.screenHost', { name: host.nickname })}
+        </ThemedText>
+      ) : null}
+      {game.state === 'lobby' && host && !host.online && !isHost ? (
+        <Notice tone="info" message={t('room.hostOffline')} />
+      ) : null}
 
       <View style={styles.section}>
         <ThemedText type="subtitle" accessibilityRole="header">
@@ -174,7 +225,7 @@ function Room({
           </ThemedText>
         )
       ) : null}
-    </ScrollView>
+    </>
   );
 }
 
@@ -194,12 +245,12 @@ function Countdown({ endsAt }: { endsAt: string | null }) {
       </View>
     );
   }
+  // The first question arrives from the server in a moment.
   return (
     <View style={styles.countdown} accessibilityLiveRegion="polite">
       <ThemedText type="title" accessibilityRole="header" style={styles.center}>
-        {t('room.started')}
+        {t('room.getReady')}
       </ThemedText>
-      <Notice tone="info" message={t('room.startedNote')} />
     </View>
   );
 }
