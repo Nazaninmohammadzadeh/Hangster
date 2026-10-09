@@ -45,3 +45,40 @@ class InvalidOption(GameRuleError):
 class GameOver(GameRuleError):
     code = "game_over"
     message = "This game has ended."
+
+
+class NotAllowedInThisGame(GameRuleError):
+    code = "not_allowed_in_this_game"
+    message = "This action isn't available in this kind of game."
+
+
+class RoomNotFound(GameRuleError):
+    status = 404
+    code = "room_not_found"
+    message = "No open room uses this code."
+
+
+class RoomFull(GameRuleError):
+    code = "room_full"
+    message = "This room is full."
+
+
+class GameAlreadyStarted(GameRuleError):
+    code = "game_already_started"
+    message = "This game has already started."
+
+
+class NicknameTaken(GameRuleError):
+    code = "nickname_taken"
+    message = "Someone in this room already uses this name."
+
+
+class NotHost(GameRuleError):
+    status = 403
+    code = "not_host"
+    message = "Only the host can do this."
+
+
+class NotEnoughPlayers(GameRuleError):
+    code = "not_enough_players"
+    message = "More players need to join first."

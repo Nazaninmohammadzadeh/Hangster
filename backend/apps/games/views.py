@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.games import services
+from apps.games import rooms, services
 from apps.games.auth import resolve_player
 from apps.games.exceptions import GameRuleError
 from apps.games.models import GamePlayer, GameSession
@@ -13,10 +13,12 @@ from apps.games.serializers import (
     AdvanceSerializer,
     AnswerSerializer,
     GameHistoryItemSerializer,
+    HostRoomSerializer,
+    JoinRoomSerializer,
     SoloStartSerializer,
     game_state,
 )
-from apps.games.throttling import GameActionThrottle, GameStartThrottle
+from apps.games.throttling import GameActionThrottle, GameJoinThrottle, GameStartThrottle
 from apps.quizzes.models import Quiz
 from apps.quizzes.selectors import get_visible_quiz
 
@@ -68,6 +70,66 @@ class SoloGameStartView(GameRulesMixin, APIView):
             {"player_token": start.token, "game": game_state(start.session, start.player)},
             status=201,
         )
+
+
+def seat_response(seat: rooms.Seat) -> Response:
+    return Response(
+        {"player_token": seat.token, "game": game_state(seat.session, seat.player)}, status=201
+    )
+
+
+class HostRoomView(GameRulesMixin, APIView):
+    """Open a live room for a published quiz; the caller becomes its host (guests too)."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [GameStartThrottle]
+
+    def post(self, request):
+        serializer = HostRoomSerializer(data=request.data, context={"user": request.user})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        quiz = get_visible_quiz(data["quiz"], request.user)
+        if quiz is None or quiz.status != Quiz.Status.PUBLISHED:
+            raise Http404
+        seat = rooms.create_room(
+            quiz, user=request.user, nickname=data["nickname"], avatar=data["avatar"]
+        )
+        return seat_response(seat)
+
+
+class JoinRoomView(GameRulesMixin, APIView):
+    """Join a room in its lobby with its 6-digit code (no account needed)."""
+
+    permission_classes = [AllowAny]
+    # Also slows down guessing codes.
+    throttle_classes = [GameJoinThrottle]
+
+    def post(self, request):
+        serializer = JoinRoomSerializer(data=request.data, context={"user": request.user})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        seat = rooms.join_room(
+            data["code"], user=request.user, nickname=data["nickname"], avatar=data["avatar"]
+        )
+        return seat_response(seat)
+
+
+class GameStartView(PlayerGameView):
+    """Host: close the lobby and start the countdown."""
+
+    def post(self, request, session_id):
+        session, player = self.get_player(session_id)
+        rooms.start_room(session.pk, player)
+        return self.respond(session, player)
+
+
+class GameLeaveView(PlayerGameView):
+    """Leave a live room for good (the host leaving closes it)."""
+
+    def post(self, request, session_id):
+        session, player = self.get_player(session_id)
+        rooms.leave_room(session.pk, player)
+        return self.respond(session, player)
 
 
 class GameDetailView(PlayerGameView):

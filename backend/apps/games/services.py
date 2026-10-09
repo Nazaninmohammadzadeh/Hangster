@@ -21,12 +21,14 @@ from apps.games.engines import ENGINES, engine_for, snapshot_question
 from apps.games.exceptions import (
     AlreadyAnswered,
     GameOver,
+    NotAllowedInThisGame,
     NotCurrentQuestion,
     NotSoloPlayable,
     QuizNotPlayable,
     TooLate,
 )
 from apps.games.models import GamePlayer, GameQuestion, GameSession, PlayerAnswer
+from apps.games.realtime import announce_change
 from apps.quizzes.models import Quiz
 from apps.quizzes.modes import rules_for
 from apps.quizzes.serializers import CategoryRefSerializer, cover_of
@@ -118,6 +120,8 @@ def submit_answer(session_id: UUID, player: GamePlayer, number: int, option_id: 
         session = GameSession.objects.select_for_update().get(pk=session_id)
         if session.is_over:
             raise GameOver
+        if session.is_live:
+            raise NotAllowedInThisGame  # live questions arrive in Phase 5
         if number != session.current_number:
             raise NotCurrentQuestion
         question = current_question(session)
@@ -160,6 +164,8 @@ def advance(session_id: UUID, after_number: int) -> None:
     """
     now = clock.utc_now()
     session = GameSession.objects.select_for_update().get(pk=session_id)
+    if session.is_live:
+        raise NotAllowedInThisGame  # in live rooms the host moves on (Phase 5)
     if session.state == State.QUESTION_ACTIVE:
         _close_if_expired(session, current_question(session), now)
     if session.state != State.QUESTION_ENDED or session.current_number != after_number:
@@ -185,6 +191,8 @@ def advance(session_id: UUID, after_number: int) -> None:
 @transaction.atomic
 def abandon(session_id: UUID) -> None:
     session = GameSession.objects.select_for_update().get(pk=session_id)
+    if session.is_live:
+        raise NotAllowedInThisGame  # players leave live rooms (apps.games.rooms.leave_room)
     if session.is_over:
         return
     session.state = State.ABANDONED
@@ -194,16 +202,16 @@ def abandon(session_id: UUID) -> None:
 
 
 def cancel_unfinished_games(quiz_ids: list[UUID]) -> int:
-    """The quizzes were removed: their running games end (finished ones stay in history)."""
-    return GameSession.objects.filter(
-        quiz_id__in=quiz_ids,
-        state__in=[State.QUESTION_ACTIVE, State.QUESTION_ENDED],
-    ).update(
-        state=State.CANCELLED,
-        finished_at=clock.utc_now(),
-        seq=F("seq") + 1,
-        updated_at=clock.utc_now(),
+    """The quizzes were removed: their open games and rooms end (finished ones stay in history)."""
+    sessions = GameSession.objects.filter(quiz_id__in=quiz_ids, state__in=GameSession.ACTIVE_STATES)
+    session_ids = list(sessions.values_list("pk", flat=True))
+    now = clock.utc_now()
+    count = GameSession.objects.filter(pk__in=session_ids).update(
+        state=State.CANCELLED, finished_at=now, seq=F("seq") + 1, updated_at=now
     )
+    for session_id in session_ids:
+        announce_change(session_id)  # players in a room learn it at once
+    return count
 
 
 def current_question(session: GameSession) -> GameQuestion:

@@ -7,6 +7,12 @@ class GameStartThrottle(ScopedThrottle):
     scope = "game_start"
 
 
+class GameJoinThrottle(ScopedThrottle):
+    """Joining by code: generous for people, slow for anyone guessing codes."""
+
+    scope = "game_join"
+
+
 class GameActionThrottle(ScopedThrottle):
     """Reading state, answering, next, quit — generous; the state machine bounds real use."""
 

@@ -5,11 +5,15 @@ after a question has ended (`result`) or the game is over (`summary`).
 
 from datetime import datetime
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.accounts.avatars import AVATARS, get_avatar, random_avatar_key
+from apps.accounts.validators import clean_display_name
 from apps.core import clock
 from apps.games.engines import ModeEngine, engine_for
 from apps.games.models import GamePlayer, GameQuestion, GameSession, PlayerAnswer
+from apps.games.rooms import min_players_for
 from apps.games.services import current_question
 
 State = GameSession.State
@@ -26,6 +30,48 @@ class AnswerSerializer(serializers.Serializer):
 
 class AdvanceSerializer(serializers.Serializer):
     after = serializers.IntegerField(min_value=1)
+
+
+class RoomIdentitySerializer(serializers.Serializer):
+    """Name and avatar in a room; signed-in players default to their profile's."""
+
+    nickname = serializers.CharField(
+        required=False, allow_blank=True, max_length=60, trim_whitespace=False
+    )
+    avatar = serializers.ChoiceField(choices=[avatar.key for avatar in AVATARS], required=False)
+
+    def validate_nickname(self, value: str) -> str:
+        try:
+            return clean_display_name(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages[0], code=error.code) from error
+
+    def validate(self, data: dict) -> dict:
+        user = self.context.get("user")
+        profile = user.profile if user is not None and user.is_authenticated else None
+        if "nickname" not in data:
+            if profile is None:
+                raise serializers.ValidationError(
+                    {"nickname": serializers.ErrorDetail("Choose a name.", code="required")}
+                )
+            data["nickname"] = profile.display_name
+        if "avatar" not in data:
+            data["avatar"] = profile.avatar if profile is not None else random_avatar_key()
+        return data
+
+
+class HostRoomSerializer(RoomIdentitySerializer):
+    quiz = serializers.SlugField(max_length=90)
+
+
+class JoinRoomSerializer(RoomIdentitySerializer):
+    code = serializers.CharField(max_length=10)
+
+    def validate_code(self, value: str) -> str:
+        code = value.strip().replace(" ", "")
+        if not (len(code) == 6 and code.isdigit()):
+            raise serializers.ValidationError("Enter the 6-digit code.", code="invalid_room_code")
+        return code
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -70,8 +116,33 @@ def _summary(engine: ModeEngine, session: GameSession, player: GamePlayer) -> di
     }
 
 
+def _room(session: GameSession) -> dict | None:
+    if not session.is_live:
+        return None
+    return {
+        "code": session.room_code,
+        "max_players": session.max_players,
+        "min_players": min_players_for(session.mode),
+        "countdown_ends_at": _iso(session.countdown_ends_at),
+    }
+
+
+def _players(session: GameSession) -> list[dict]:
+    if not session.is_live:
+        return []
+    return [
+        {
+            "id": str(other.pk),
+            "nickname": other.display_name,
+            "avatar": get_avatar(other.avatar).as_dict(),
+            "is_host": other.is_host,
+            "online": other.online,
+        }
+        for other in session.players.filter(left_at__isnull=True)
+    ]
+
+
 def game_state(session: GameSession, player: GamePlayer) -> dict:
-    engine = engine_for(session.mode)
     data = {
         "id": str(session.id),
         "kind": session.kind,
@@ -90,8 +161,13 @@ def game_state(session: GameSession, player: GamePlayer) -> dict:
         "question": None,
         "result": None,
         "summary": None,
+        # Live rooms only (null / empty for solo games).
+        "room": _room(session),
+        "players": _players(session),
+        "me": {"id": str(player.pk), "is_host": player.is_host, "left": player.left_at is not None},
     }
     if session.state in (State.QUESTION_ACTIVE, State.QUESTION_ENDED):
+        engine = engine_for(session.mode)
         question = current_question(session)
         data["question"] = {
             "number": question.number,
@@ -103,7 +179,7 @@ def game_state(session: GameSession, player: GamePlayer) -> dict:
             answer = question.answers.filter(player=player).first()
             data["result"] = _result(engine, question, answer)
     elif session.state == State.FINISHED:
-        data["summary"] = _summary(engine, session, player)
+        data["summary"] = _summary(engine_for(session.mode), session, player)
     return data
 
 

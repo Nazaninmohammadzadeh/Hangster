@@ -185,6 +185,7 @@ REST_FRAMEWORK = {
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="5/hour"),
         "catalog_search": env("THROTTLE_CATALOG_SEARCH", default="120/min"),
         "game_start": env("THROTTLE_GAME_START", default="30/min"),
+        "game_join": env("THROTTLE_GAME_JOIN", default="20/min"),
         "game_action": env("THROTTLE_GAME_ACTION", default="240/min"),
     },
     # Number of trusted reverse proxies in front of Django (for client IPs).

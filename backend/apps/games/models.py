@@ -1,15 +1,17 @@
 """
 Game sessions (docs/game-engine.md).
 
-A session is one play-through of a quiz. The questions are copied into the
-session when it starts (`GameQuestion.content`), so editing or deleting the
-quiz later never changes a game in progress or its history.
+A session is one play-through of a quiz: solo, or a live room that players join
+with a 6-digit code. The questions are copied into the session when it starts
+(`GameQuestion.content`), so editing or deleting the quiz later never changes a
+game in progress or its history.
 """
 
 import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from apps.core.models import TimeStampedModel
 from apps.quizzes.models import Question, Quiz
@@ -19,16 +21,28 @@ from apps.quizzes.modes import GameMode
 class GameSession(TimeStampedModel):
     class Kind(models.TextChoices):
         SOLO = "solo", "Solo"
-        # LIVE (rooms with a code) arrives in Phase 4.
+        LIVE = "live", "Live room"
 
     class State(models.TextChoices):
+        #: Live rooms: players join with the code until the host starts.
+        LOBBY = "lobby", "Lobby"
+        #: Live rooms: started; the first question opens at `countdown_ends_at` (Phase 5).
+        COUNTDOWN = "countdown", "Countdown"
         QUESTION_ACTIVE = "question_active", "Question active"
         QUESTION_ENDED = "question_ended", "Question ended"
         FINISHED = "finished", "Finished"
-        #: The player quit.
+        #: The player quit (solo) or the host closed the room (live).
         ABANDONED = "abandoned", "Abandoned"
         #: Ended by the platform: the quiz was removed (archived) while the game was running.
         CANCELLED = "cancelled", "Cancelled"
+
+    #: States in which a room code is taken.
+    ACTIVE_STATES = (
+        State.LOBBY,
+        State.COUNTDOWN,
+        State.QUESTION_ACTIVE,
+        State.QUESTION_ENDED,
+    )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     kind = models.CharField(max_length=16, choices=Kind.choices)
@@ -41,16 +55,32 @@ class GameSession(TimeStampedModel):
     #: Snapshot: slug, title, cover and category of the quiz when the game started.
     quiz_info = models.JSONField()
     question_count = models.PositiveSmallIntegerField()
-    #: 1-based number of the current question.
+    #: 1-based number of the current question (0 while a live room waits in the lobby).
     current_number = models.PositiveSmallIntegerField(default=1)
-    #: Incremented on every state change; clients ignore older states (and realtime events later).
+    #: Incremented on every state change; clients ignore older states (and realtime events).
     seq = models.PositiveIntegerField(default=1)
+    #: Live rooms: the 6-digit code players join with (unique among active rooms).
+    room_code = models.CharField(max_length=6, blank=True, default="")
+    max_players = models.PositiveSmallIntegerField(default=1)
+    #: Live rooms: when the countdown after "start" ends.
+    countdown_ends_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField()
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-started_at"]
         indexes = [models.Index(fields=["state", "-started_at"], name="game_state_idx")]
+        constraints = [
+            # The database, not a check-then-insert, keeps codes unique while a room is open.
+            models.UniqueConstraint(
+                fields=["room_code"],
+                condition=Q(
+                    kind="live",
+                    state__in=["lobby", "countdown", "question_active", "question_ended"],
+                ),
+                name="active_room_code_unique",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.quiz_info.get('title', '?')} ({self.get_kind_display()}, {self.state})"
@@ -58,6 +88,10 @@ class GameSession(TimeStampedModel):
     @property
     def is_over(self) -> bool:
         return self.state in (self.State.FINISHED, self.State.ABANDONED, self.State.CANCELLED)
+
+    @property
+    def is_live(self) -> bool:
+        return self.kind == self.Kind.LIVE
 
 
 class GamePlayer(TimeStampedModel):
@@ -71,14 +105,30 @@ class GamePlayer(TimeStampedModel):
         on_delete=models.SET_NULL,
         related_name="game_players",
     )
+    #: The nickname other players see.
     display_name = models.CharField(max_length=30)
+    #: Preset avatar key (apps.accounts.avatars).
+    avatar = models.CharField(max_length=20, blank=True)
+    is_host = models.BooleanField(default=False)
     #: SHA-256 of the player token: the credential for this session's game requests.
     token_hash = models.CharField(max_length=64, unique=True)
     score = models.PositiveIntegerField(default=0)
     correct_count = models.PositiveSmallIntegerField(default=0)
+    #: Open WebSocket connections of this player (presence: online while > 0).
+    connections = models.PositiveSmallIntegerField(default=0)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    #: Left the room; no longer listed and cannot reconnect.
+    left_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
 
     def __str__(self) -> str:
         return self.display_name
+
+    @property
+    def online(self) -> bool:
+        return self.connections > 0
 
 
 class GameQuestion(models.Model):
