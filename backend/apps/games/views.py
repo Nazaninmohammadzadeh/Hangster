@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.games import rooms, services
+from apps.games import live, rooms, services
 from apps.games.auth import resolve_player
 from apps.games.exceptions import GameRuleError
 from apps.games.models import GamePlayer, GameSession
@@ -92,7 +92,11 @@ class HostRoomView(GameRulesMixin, APIView):
         if quiz is None or quiz.status != Quiz.Status.PUBLISHED:
             raise Http404
         seat = rooms.create_room(
-            quiz, user=request.user, nickname=data["nickname"], avatar=data["avatar"]
+            quiz,
+            user=request.user,
+            nickname=data["nickname"],
+            avatar=data["avatar"],
+            plays=data["plays"],
         )
         return seat_response(seat)
 
@@ -129,13 +133,17 @@ class GameLeaveView(PlayerGameView):
     def post(self, request, session_id):
         session, player = self.get_player(session_id)
         rooms.leave_room(session.pk, player)
+        live.close_if_everyone_answered(session.pk)  # the others may all have answered
         return self.respond(session, player)
 
 
 class GameDetailView(PlayerGameView):
     def get(self, request, session_id):
         session, player = self.get_player(session_id)
-        services.refresh_session(session.pk)
+        if session.is_live:
+            live.advance_due(session.pk)
+        else:
+            services.refresh_session(session.pk)
         return self.respond(session, player)
 
 
@@ -144,7 +152,8 @@ class GameAnswerView(PlayerGameView):
         session, player = self.get_player(session_id)
         serializer = AnswerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.submit_answer(
+        submit = live.submit_answer if session.is_live else services.submit_answer
+        submit(
             session.pk,
             player,
             serializer.validated_data["question"],
@@ -158,7 +167,17 @@ class GameNextView(PlayerGameView):
         session, player = self.get_player(session_id)
         serializer = AdvanceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.advance(session.pk, serializer.validated_data["after"])
+        data = serializer.validated_data
+        if session.is_live:
+            # The host ends the reveal or the leaderboard early (it ends by itself anyway).
+            phase = data.get("phase")
+            if phase is None:
+                raise exceptions.ValidationError(
+                    {"phase": [exceptions.ErrorDetail("Choose the phase.", code="required")]}
+                )
+            live.skip(session.pk, player, after=data["after"], phase=phase)
+        else:
+            services.advance(session.pk, data["after"])
         return self.respond(session, player)
 
 

@@ -26,10 +26,12 @@ class GameSession(TimeStampedModel):
     class State(models.TextChoices):
         #: Live rooms: players join with the code until the host starts.
         LOBBY = "lobby", "Lobby"
-        #: Live rooms: started; the first question opens at `countdown_ends_at` (Phase 5).
+        #: Live rooms: started; the first question opens at `phase_ends_at`.
         COUNTDOWN = "countdown", "Countdown"
         QUESTION_ACTIVE = "question_active", "Question active"
         QUESTION_ENDED = "question_ended", "Question ended"
+        #: Live rooms: the standings between two questions.
+        LEADERBOARD = "leaderboard", "Leaderboard"
         FINISHED = "finished", "Finished"
         #: The player quit (solo) or the host closed the room (live).
         ABANDONED = "abandoned", "Abandoned"
@@ -42,6 +44,7 @@ class GameSession(TimeStampedModel):
         State.COUNTDOWN,
         State.QUESTION_ACTIVE,
         State.QUESTION_ENDED,
+        State.LEADERBOARD,
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -62,8 +65,9 @@ class GameSession(TimeStampedModel):
     #: Live rooms: the 6-digit code players join with (unique among active rooms).
     room_code = models.CharField(max_length=6, blank=True, default="")
     max_players = models.PositiveSmallIntegerField(default=1)
-    #: Live rooms: when the countdown after "start" ends.
-    countdown_ends_at = models.DateTimeField(null=True, blank=True)
+    #: Live rooms: when the server moves on by itself — the end of the countdown, of the
+    #: answer reveal or of the leaderboard (open questions use `GameQuestion.ends_at`).
+    phase_ends_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField()
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -76,7 +80,13 @@ class GameSession(TimeStampedModel):
                 fields=["room_code"],
                 condition=Q(
                     kind="live",
-                    state__in=["lobby", "countdown", "question_active", "question_ended"],
+                    state__in=[
+                        "lobby",
+                        "countdown",
+                        "question_active",
+                        "question_ended",
+                        "leaderboard",
+                    ],
                 ),
                 name="active_room_code_unique",
             ),
@@ -110,12 +120,12 @@ class GamePlayer(TimeStampedModel):
     #: Preset avatar key (apps.accounts.avatars).
     avatar = models.CharField(max_length=20, blank=True)
     is_host = models.BooleanField(default=False)
+    #: False for a host who runs the game on a shared screen without answering.
+    plays = models.BooleanField(default=True)
     #: SHA-256 of the player token: the credential for this session's game requests.
     token_hash = models.CharField(max_length=64, unique=True)
     score = models.PositiveIntegerField(default=0)
     correct_count = models.PositiveSmallIntegerField(default=0)
-    #: Open WebSocket connections of this player (presence: online while > 0).
-    connections = models.PositiveSmallIntegerField(default=0)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     #: Left the room; no longer listed and cannot reconnect.
     left_at = models.DateTimeField(null=True, blank=True)
@@ -126,9 +136,27 @@ class GamePlayer(TimeStampedModel):
     def __str__(self) -> str:
         return self.display_name
 
-    @property
-    def online(self) -> bool:
-        return self.connections > 0
+
+class GameConnection(models.Model):
+    """
+    One open WebSocket of a player: the player is online while one of them is fresh.
+
+    Sockets refresh `last_seen_at` with every heartbeat; a socket that died without
+    closing (network loss, a server restart) stops refreshing and expires, so presence
+    cannot stay stuck on "online".
+    """
+
+    #: The consumer's channel-layer name (unique per socket).
+    channel_name = models.CharField(max_length=200, primary_key=True)
+    player = models.ForeignKey(GamePlayer, on_delete=models.CASCADE, related_name="sockets")
+    connected_at = models.DateTimeField()
+    last_seen_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=["player", "last_seen_at"], name="game_socket_seen_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.player} ({self.channel_name})"
 
 
 class GameQuestion(models.Model):

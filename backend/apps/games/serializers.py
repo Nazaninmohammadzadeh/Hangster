@@ -3,7 +3,9 @@ Game state as clients see it. Correct answers and explanations appear only
 after a question has ended (`result`) or the game is over (`summary`).
 """
 
+from collections import Counter
 from datetime import datetime
+from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -12,8 +14,10 @@ from apps.accounts.avatars import AVATARS, get_avatar, random_avatar_key
 from apps.accounts.validators import clean_display_name
 from apps.core import clock
 from apps.games.engines import ModeEngine, engine_for
+from apps.games.live import SKIPPABLE
 from apps.games.models import GamePlayer, GameQuestion, GameSession, PlayerAnswer
-from apps.games.rooms import min_players_for
+from apps.games.presence import online_player_ids
+from apps.games.rooms import SCREEN_HOST_NAME, min_players_for, players_in
 from apps.games.services import current_question
 
 State = GameSession.State
@@ -30,6 +34,8 @@ class AnswerSerializer(serializers.Serializer):
 
 class AdvanceSerializer(serializers.Serializer):
     after = serializers.IntegerField(min_value=1)
+    #: Live rooms: the phase the host ends early (`question_ended` or `leaderboard`).
+    phase = serializers.ChoiceField(choices=[state.value for state in SKIPPABLE], required=False)
 
 
 class RoomIdentitySerializer(serializers.Serializer):
@@ -62,6 +68,13 @@ class RoomIdentitySerializer(serializers.Serializer):
 
 class HostRoomSerializer(RoomIdentitySerializer):
     quiz = serializers.SlugField(max_length=90)
+    #: False: the host runs the game on a shared screen and doesn't answer.
+    plays = serializers.BooleanField(default=True)
+
+    def validate(self, data: dict) -> dict:
+        if not data["plays"] and "nickname" not in data:
+            data["nickname"] = SCREEN_HOST_NAME
+        return super().validate(data)
 
 
 class JoinRoomSerializer(RoomIdentitySerializer):
@@ -106,7 +119,10 @@ def _summary(engine: ModeEngine, session: GameSession, player: GamePlayer) -> di
                 **_result(engine, question, answers.get(question.id)),
             }
         )
-    duration = session.finished_at - session.started_at
+    # A live game is timed from its first question, not from opening the lobby.
+    first = session.questions.first()
+    began = first.started_at if session.is_live and first and first.started_at else None
+    duration = session.finished_at - (began or session.started_at)
     return {
         "score": player.score,
         "correct_count": player.correct_count,
@@ -116,33 +132,91 @@ def _summary(engine: ModeEngine, session: GameSession, player: GamePlayer) -> di
     }
 
 
-def _room(session: GameSession) -> dict | None:
+def _person(player: GamePlayer, online: set[UUID]) -> dict:
+    return {
+        "id": str(player.pk),
+        "nickname": player.display_name,
+        "avatar": get_avatar(player.avatar).as_dict(),
+        "is_host": player.is_host,
+        "online": player.pk in online,
+    }
+
+
+def _room(session: GameSession, online: set[UUID]) -> dict | None:
     if not session.is_live:
         return None
+    host = session.players.filter(is_host=True).first()
     return {
         "code": session.room_code,
         "max_players": session.max_players,
         "min_players": min_players_for(session.mode),
-        "countdown_ends_at": _iso(session.countdown_ends_at),
+        "host": {**_person(host, online), "plays": host.plays} if host else None,
     }
 
 
-def _players(session: GameSession) -> list[dict]:
+def _players(session: GameSession, online: set[UUID]) -> list[dict]:
     if not session.is_live:
         return []
-    return [
-        {
-            "id": str(other.pk),
-            "nickname": other.display_name,
-            "avatar": get_avatar(other.avatar).as_dict(),
-            "is_host": other.is_host,
-            "online": other.online,
-        }
-        for other in session.players.filter(left_at__isnull=True)
-    ]
+    return [_person(player, online) for player in players_in(session)]
+
+
+def _reveal(engine: ModeEngine, question: GameQuestion, answers: list[PlayerAnswer]) -> dict:
+    """What everyone sees once a live question ended: the answer and how the room answered."""
+    counts = Counter(answer.option_id for answer in answers)
+    return {
+        **engine.reveal(question.content),
+        "distribution": [
+            {"option_id": option["id"], "count": counts.get(UUID(option["id"]), 0)}
+            for option in question.content["options"]
+        ],
+    }
+
+
+def _standings(session: GameSession) -> list[dict]:
+    """The players still in the room by score; `delta`: their points for the last question."""
+    players = list(players_in(session).order_by("-score", "display_name"))
+    last = dict(
+        PlayerAnswer.objects.filter(
+            question__session=session, question__number=session.current_number
+        ).values_list("player_id", "points")
+    )
+    standings = []
+    for index, player in enumerate(players):
+        tied = index > 0 and players[index - 1].score == player.score
+        standings.append(
+            {
+                "id": str(player.pk),
+                "nickname": player.display_name,
+                "avatar": get_avatar(player.avatar).as_dict(),
+                "score": player.score,
+                "delta": last.get(player.pk, 0),
+                "rank": standings[-1]["rank"] if tied else index + 1,
+            }
+        )
+    return standings
+
+
+def _question(
+    engine: ModeEngine,
+    session: GameSession,
+    question: GameQuestion,
+    answers: list[PlayerAnswer],
+    mine: PlayerAnswer | None,
+) -> dict:
+    return {
+        "number": question.number,
+        **engine.question_view(question.content),
+        "started_at": _iso(question.started_at),
+        "ends_at": _iso(question.ends_at),
+        # Only this player's own choice: nobody sees what others chose before the end.
+        "selected_option": str(mine.option_id) if mine else None,
+        "answered_count": len(answers),
+        "player_count": players_in(session).count() if session.is_live else 1,
+    }
 
 
 def game_state(session: GameSession, player: GamePlayer) -> dict:
+    online = online_player_ids(session.pk) if session.is_live else set()
     data = {
         "id": str(session.id),
         "kind": session.kind,
@@ -158,27 +232,39 @@ def game_state(session: GameSession, player: GamePlayer) -> dict:
         "finished_at": _iso(session.finished_at),
         # Clients estimate their clock offset from this; the device clock is never the truth.
         "server_time": clock.server_now_iso(),
+        # Live rooms: when the room moves on by itself (countdown, reveal, leaderboard).
+        "phase_ends_at": _iso(session.phase_ends_at),
         "question": None,
         "result": None,
+        "reveal": None,
+        "standings": None,
         "summary": None,
         # Live rooms only (null / empty for solo games).
-        "room": _room(session),
-        "players": _players(session),
-        "me": {"id": str(player.pk), "is_host": player.is_host, "left": player.left_at is not None},
+        "room": _room(session, online),
+        "players": _players(session, online),
+        "me": {
+            "id": str(player.pk),
+            "is_host": player.is_host,
+            "plays": player.plays,
+            "left": player.left_at is not None,
+        },
     }
     if session.state in (State.QUESTION_ACTIVE, State.QUESTION_ENDED):
         engine = engine_for(session.mode)
         question = current_question(session)
-        data["question"] = {
-            "number": question.number,
-            **engine.question_view(question.content),
-            "started_at": _iso(question.started_at),
-            "ends_at": _iso(question.ends_at),
-        }
-        if session.state == State.QUESTION_ENDED:
-            answer = question.answers.filter(player=player).first()
-            data["result"] = _result(engine, question, answer)
-    elif session.state == State.FINISHED:
+        # One read of the answers. (A solo answer ends its question: an open one has none.)
+        ended = session.state == State.QUESTION_ENDED
+        answers = list(question.answers.all()) if session.is_live or ended else []
+        mine = next((answer for answer in answers if answer.player_id == player.pk), None)
+        data["question"] = _question(engine, session, question, answers, mine)
+        if ended:
+            if player.plays:
+                data["result"] = _result(engine, question, mine)
+            if session.is_live:
+                data["reveal"] = _reveal(engine, question, answers)
+    if session.is_live and session.state in (State.LEADERBOARD, State.FINISHED):
+        data["standings"] = _standings(session)
+    if session.state == State.FINISHED and player.plays:
         data["summary"] = _summary(engine_for(session.mode), session, player)
     return data
 

@@ -2,8 +2,9 @@
 
 Version: **1**. Implemented: the envelope, error format, close codes and the `/ws/health/`
 diagnostics socket (Phase 0); the live room socket `/ws/games/<id>/` with auth, state sync,
-presence and heartbeat (Phase 4). Later game events are specified here *before* they are
-built (Phases 5–10); add or change an event here first, then implement it.
+presence and heartbeat (Phase 4), live play through the same state sync (Phase 5). Events
+are specified here *before* they are built; add or change an event here first, then
+implement it.
 
 ## Transport
 
@@ -105,7 +106,7 @@ The pong is routed through the channel layer, so a pong proves socket + consumer
 Clients estimate their clock offset as `server_time − (sent_at + received_at) / 2` — the same
 technique the game timer uses.
 
-## Endpoint: `/ws/games/<session_id>/` (implemented, Phase 4)
+## Endpoint: `/ws/games/<session_id>/` (implemented, Phases 4–5)
 
 One socket per player and device for a **live room** (`kind: "live"`). Seats are taken over
 REST first (`POST /api/games/live/` or `/api/games/join/`, see [api.md](api.md)); the socket
@@ -119,11 +120,15 @@ only carries the seat's player token. Implementation: `backend/apps/games/consum
 2. **State sync.** After auth the server marks the player online and sends
    `game.state_sync` (echoing the auth `request_id`) — the same object `GET /api/games/<id>/`
    returns, as this player may see it. Every committed change in the room (join, leave,
-   presence, start, close) sends every connected player a new `game.state_sync`.
-3. **Presence.** A player is `online` while at least one of their sockets is authenticated.
-   Closing the socket (or the connection dropping) marks them offline for everyone. Clients
-   keep the socket only while the room screen is shown and the app is in the foreground, so
-   a phone in the background appears offline.
+   presence, start, every phase of play, every answer, close) sends every connected player a
+   new `game.state_sync`. Changes that arrive while a sync is being built are merged into the
+   next one, so a burst (everyone answering at once) costs a few syncs, not one per change.
+3. **Presence.** A player is `online` while one of their authenticated sockets is fresh:
+   each `game.ping` refreshes it, and a socket without a heartbeat for 45 s expires (the next
+   heartbeat of anyone in the room removes it and everyone is told). Closing the socket marks
+   the player offline at once. Clients keep the socket only while the room screen is shown and
+   the app is in the foreground, so a phone in the background appears offline. A socket that
+   died silently (network loss, server restart) therefore never keeps a player "online".
 4. **Reconnect = resync.** A reconnecting client authenticates again and gets the current
    state; nothing is replayed. Events carry the session `seq`; clients keep the highest
    `seq` they have seen and ignore older ones.
@@ -137,24 +142,38 @@ consumer sends its own player a fresh `game.state_sync` — so a player only eve
 state as they may see it. The socket that caused a presence change skips the notice and gets
 the state directly.
 
+**Server timer.** Each phase of play ends at a deadline stored with the game (`phase_ends_at`,
+or the open question's `ends_at` + 750 ms answer grace). Every connected socket wakes up just
+after the next deadline and asks the game to move on; the first one does it (under the row
+lock), the others find nothing due. Requests and newly authenticated sockets also catch up
+first. So the room moves on even when the host is gone, and a timer that fires late or twice
+changes nothing — the deadline in the database decides.
+
+**Commands stay on REST** (ADR-0031): answering (`POST /api/games/<id>/answers/`), the host
+moving on early (`POST …/next/ {after, phase}`), start and leave. The REST response is the new
+state for the caller; everyone else gets it over the socket.
+
+### Play payload (in `game.state_sync`)
+
+| State | What the player sees |
+| --- | --- |
+| `countdown` | `phase_ends_at`: when question 1 opens |
+| `question_active` | `question { number, type, text, image_url, options [{id, text}], time_limit_seconds, points, started_at, ends_at, selected_option, answered_count, player_count }` — `selected_option` is only the player's own choice; nobody sees other choices before the end |
+| `question_ended` | the same `question`, `result` (own: `outcome`, `selected_option`, `correct_option`, `points`, `explanation`; null for a screen host), `reveal { correct_option, explanation, distribution [{option_id, count}] }`, `phase_ends_at` (end of the reveal, 6 s) |
+| `leaderboard` | `standings [{ id, nickname, avatar, score, delta, rank }]` (`delta`: points of the last question; equal scores share a rank), `phase_ends_at` (5 s) |
+| `finished` | `standings`, `summary` (own answers; null for a screen host); the socket then closes with 4410 |
+
 ### Event registry
 
 | Type                  | Direction | Purpose / key payload fields                                          | Phase |
 | --------------------- | --------- | --------------------------------------------------------------------- | ----- |
 | `game.auth`           | C → S     | `{ token }` — must be the first message                               | 4 ✅  |
-| `game.state_sync`     | S → C     | full current state for this player (the REST game object): `state`, `seq`, `room { code, max_players, min_players, countdown_ends_at }`, `players [{ id, nickname, avatar, is_host, online }]`, `me { id, is_host, left }`, `question`, `result`, `summary`, `server_time` | 4 ✅ |
+| `game.state_sync`     | S → C     | full current state for this player (the REST game object): `state`, `seq`, `phase_ends_at`, `room { code, max_players, min_players, host { …player, plays } }`, `players [{ id, nickname, avatar, is_host, online }]`, `me { id, is_host, plays, left }`, `question`, `result`, `reveal`, `standings`, `summary`, `server_time` | 4–5 ✅ |
 | `game.ping`           | C → S     | `{}` (with `request_id`)                                              | 4 ✅  |
 | `game.pong`           | S → C     | `{ server_time }` (echoes `request_id`)                               | 4 ✅  |
 | `game.error`          | S → C     | `{ code, message }` (`unknown_type`, `channel_layer_unavailable`, envelope errors) | 4 ✅ |
 | ~~`lobby.updated`~~, ~~`player.joined`~~, ~~`player.left`~~ | S → C | superseded by `game.state_sync` (ADR-0031) | — |
-| ~~`game.countdown`~~  | S → C     | superseded by `room.countdown_ends_at` in `game.state_sync` (ADR-0031) | — |
-| `question.started`    | S → C     | `question_id`, `number`, `total`, `text`, `options[]`, `image_url?`, `started_at`, `ends_at`, `mode_config` | 5 |
-| `answer.submitted`    | S → C     | to the answering player: accepted / rejected + reason                 | 5     |
-| `answer.locked`       | S → C     | to everyone: `answered_count` (never who chose what before the end)   | 5     |
-| `question.ended`      | S → C     | `question_id`, correct option or vote distribution (mode-specific)    | 5     |
-| `results.ready`       | S → C     | per-player result for the question (points, correct, streak)          | 5     |
-| `leaderboard.updated` | S → C     | ranked `{ player_id, score, delta }[]`                                | 5     |
-| `game.finished`       | S → C     | final standings, mode-specific summary                                | 5     |
-| ~~`game.start`~~      | C → S     | replaced by `POST /api/games/<id>/start/` (host only, ADR-0031)       | —     |
-| `answer.submit`       | C → S     | `question_id`, mode-specific answer; validated server-side            | 5     |
-| `game.next`           | C → S     | host only: advance after results                                      | 5     |
+| ~~`game.countdown`~~  | S → C     | superseded by `phase_ends_at` in `game.state_sync` (ADR-0031) | — |
+| ~~`question.started`~~, ~~`answer.locked`~~, ~~`question.ended`~~, ~~`results.ready`~~, ~~`leaderboard.updated`~~, ~~`game.finished`~~ | S → C | superseded by `game.state_sync` with the play payload above (ADR-0034) | — |
+| ~~`answer.submitted`~~ | S → C    | the REST answer response is the answering player's acknowledgement (ADR-0034) | — |
+| ~~`game.start`~~, ~~`answer.submit`~~, ~~`game.next`~~ | C → S | REST: `start/`, `answers/`, `next/` (ADR-0031, ADR-0034) | — |

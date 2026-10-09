@@ -16,6 +16,12 @@ class NotSoloPlayable(GameRuleError):
     message = "This game mode needs a group of players."
 
 
+class NotLivePlayable(GameRuleError):
+    status = 400
+    code = "not_live_playable"
+    message = "This game mode can't be played in a live room yet."
+
+
 class QuizNotPlayable(GameRuleError):
     code = "quiz_not_playable"
     message = "This quiz has no questions to play."
@@ -82,3 +88,9 @@ class NotHost(GameRuleError):
 class NotEnoughPlayers(GameRuleError):
     code = "not_enough_players"
     message = "More players need to join first."
+
+
+class NotAPlayer(GameRuleError):
+    status = 403
+    code = "not_a_player"
+    message = "Only players in the room can answer."

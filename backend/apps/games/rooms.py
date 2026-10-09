@@ -1,5 +1,5 @@
 """
-Live rooms (Phase 4): host a room, join it with a 6-digit code, presence, start, leave.
+Live rooms: host a room, join it with a 6-digit code, start, leave, socket auth.
 
 The same rules as solo games apply: each change locks the session row, checks
 the state, bumps `seq` and — once committed — tells the room's WebSocket group
@@ -12,8 +12,6 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Value
-from django.db.models.functions import Greatest
 
 from apps.core import clock
 from apps.games.engines import snapshot_question
@@ -24,6 +22,7 @@ from apps.games.exceptions import (
     NotAllowedInThisGame,
     NotEnoughPlayers,
     NotHost,
+    NotLivePlayable,
     QuizNotPlayable,
     RoomFull,
     RoomNotFound,
@@ -38,6 +37,8 @@ ROOM_CODE_LENGTH = 6
 DEFAULT_MAX_PLAYERS = 20
 #: A live room needs company, even for modes that can be played alone.
 MIN_LIVE_PLAYERS = 2
+#: The name of a host who runs the game on a shared screen and gave none.
+SCREEN_HOST_NAME = "Host"
 #: From "start" until the first question opens.
 COUNTDOWN = timedelta(seconds=3)
 #: A lobby nobody started within this time is closed when someone tries to join it.
@@ -67,7 +68,9 @@ class Seat:
     token: str
 
 
-def _add_player(session: GameSession, *, user, nickname: str, avatar: str, is_host: bool) -> Seat:
+def _add_player(
+    session: GameSession, *, user, nickname: str, avatar: str, is_host: bool, plays: bool = True
+) -> Seat:
     token = secrets.token_urlsafe(32)
     player = GamePlayer.objects.create(
         session=session,
@@ -75,6 +78,7 @@ def _add_player(session: GameSession, *, user, nickname: str, avatar: str, is_ho
         display_name=nickname,
         avatar=avatar,
         is_host=is_host,
+        plays=plays,
         token_hash=hash_player_token(token),
     )
     return Seat(session=session, player=player, token=token)
@@ -103,7 +107,13 @@ def _open_room(quiz: Quiz, question_count: int, now: datetime) -> GameSession:
 
 
 @transaction.atomic
-def create_room(quiz: Quiz, *, user, nickname: str, avatar: str) -> Seat:
+def create_room(quiz: Quiz, *, user, nickname: str, avatar: str, plays: bool = True) -> Seat:
+    """
+    The caller hosts. `plays=False`: a shared screen (e.g. the web host page) that runs the
+    game for everyone without answering itself.
+    """
+    if not rules_for(quiz.game_mode).live_playable:
+        raise NotLivePlayable
     questions = list(quiz.questions.prefetch_related("options"))
     if not questions:
         raise QuizNotPlayable
@@ -117,7 +127,14 @@ def create_room(quiz: Quiz, *, user, nickname: str, avatar: str) -> Seat:
         )
         for number, question in enumerate(questions, start=1)
     )
-    return _add_player(session, user=user, nickname=nickname, avatar=avatar, is_host=True)
+    return _add_player(
+        session, user=user, nickname=nickname, avatar=avatar, is_host=True, plays=plays
+    )
+
+
+def players_in(session: GameSession):
+    """The players who answer (a screen host doesn't), still in the room."""
+    return session.players.filter(left_at__isnull=True, plays=True)
 
 
 def _bump(session: GameSession, *fields: str) -> None:
@@ -145,9 +162,9 @@ def join_room(code: str, *, user, nickname: str, avatar: str) -> Seat:
             session.finished_at = now
             _bump(session, "state", "finished_at")
         else:
-            present = session.players.filter(left_at__isnull=True)
-            if present.count() >= session.max_players:
+            if players_in(session).count() >= session.max_players:
                 raise RoomFull
+            present = session.players.filter(left_at__isnull=True)
             if present.filter(display_name__iexact=nickname).exists():
                 raise NicknameTaken
             seat = _add_player(session, user=user, nickname=nickname, avatar=avatar, is_host=False)
@@ -176,13 +193,13 @@ def start_room(session_id: UUID, player: GamePlayer) -> None:
         raise GameOver
     if session.state != State.LOBBY:
         raise GameAlreadyStarted
-    if session.players.filter(left_at__isnull=True).count() < min_players_for(session.mode):
+    if players_in(session).count() < min_players_for(session.mode):
         raise NotEnoughPlayers
 
     now = clock.utc_now()
     session.state = State.COUNTDOWN
-    session.countdown_ends_at = now + COUNTDOWN
-    _bump(session, "state", "countdown_ends_at")
+    session.phase_ends_at = now + COUNTDOWN
+    _bump(session, "state", "phase_ends_at")
 
 
 @transaction.atomic
@@ -199,11 +216,12 @@ def leave_room(session_id: UUID, player: GamePlayer) -> None:
     if player.is_host and not session.is_over:
         session.state = State.ABANDONED
         session.finished_at = now
-        fields = ["state", "finished_at"]
+        session.phase_ends_at = None
+        fields = ["state", "finished_at", "phase_ends_at"]
     _bump(session, *fields)
 
 
-# --- WebSocket presence (called by apps.games.consumers) ------------------------------
+# --- WebSocket auth (called by apps.games.consumers) ----------------------------------
 
 
 def authenticate_socket(session_id: UUID | str, token: str) -> tuple[UUID | None, int | None]:
@@ -217,17 +235,3 @@ def authenticate_socket(session_id: UUID | str, token: str) -> tuple[UUID | None
     if not session.is_live or player.left_at is not None:
         return None, CLOSE_NOT_ALLOWED
     return player.pk, None
-
-
-@transaction.atomic
-def set_connected(player_id: UUID, *, connected: bool, skip_channel: str | None = None) -> None:
-    """One socket of the player opened or closed; everyone else hears about it."""
-    player = GamePlayer.objects.get(pk=player_id)
-    session = GameSession.objects.select_for_update().get(pk=player.session_id)
-    change = F("connections") + 1 if connected else Greatest(F("connections") - 1, Value(0))
-    GamePlayer.objects.filter(pk=player_id).update(connections=change, last_seen_at=clock.utc_now())
-    if session.is_over:
-        return
-    session.seq += 1
-    session.save(update_fields=["seq", "updated_at"])
-    announce_change(session.pk, skip_channel=skip_channel)

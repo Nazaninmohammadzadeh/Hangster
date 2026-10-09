@@ -102,7 +102,7 @@ def start_solo_game(quiz: Quiz, user=None) -> SoloStart:
         )
         for number, question in enumerate(questions, start=1)
     )
-    _open_question(session.questions.get(number=1), now)
+    open_question(session.questions.get(number=1), now)
     return SoloStart(session=session, player=player, token=token)
 
 
@@ -113,6 +113,7 @@ def refresh_session(session_id: UUID) -> GameSession:
 
 
 def submit_answer(session_id: UUID, player: GamePlayer, number: int, option_id: UUID) -> None:
+    """Solo games (live rooms: apps.games.live.submit_answer)."""
     _close_expired_question(session_id)  # a timeout is committed before the answer is judged
 
     with transaction.atomic():
@@ -121,38 +122,52 @@ def submit_answer(session_id: UUID, player: GamePlayer, number: int, option_id: 
         if session.is_over:
             raise GameOver
         if session.is_live:
-            raise NotAllowedInThisGame  # live questions arrive in Phase 5
-        if number != session.current_number:
-            raise NotCurrentQuestion
-        question = current_question(session)
-        if question.answers.filter(player=player).exists():
-            raise AlreadyAnswered
-        if session.state != State.QUESTION_ACTIVE or now > question.ends_at + ANSWER_GRACE:
-            raise TooLate
-
-        engine = engine_for(session.mode)
-        is_correct = engine.check_answer(question.content, option_id)
-        elapsed_ms = max(0, (now - question.started_at) // timedelta(milliseconds=1))
-        points = engine.score(question.content, is_correct, elapsed_ms)
-        try:
-            with transaction.atomic():
-                PlayerAnswer.objects.create(
-                    question=question,
-                    player=player,
-                    option_id=option_id,
-                    received_at=now,
-                    elapsed_ms=elapsed_ms,
-                    is_correct=is_correct,
-                    points=points,
-                )
-        except IntegrityError as error:  # a concurrent duplicate won the race
-            raise AlreadyAnswered from error
-        GamePlayer.objects.filter(pk=player.pk).update(
-            score=F("score") + points,
-            correct_count=F("correct_count") + (1 if is_correct else 0),
-        )
+            raise NotAllowedInThisGame
+        question = record_answer(session, player, number, option_id, now)
         if not session.players.exclude(answers__question=question).exists():
             _end_question(session, question, now)  # everyone answered (always, in solo)
+
+
+def record_answer(
+    session: GameSession, player: GamePlayer, number: int, option_id: UUID, now: datetime
+) -> GameQuestion:
+    """
+    Judges and stores one answer, server-side: the current question, one answer per player,
+    before the deadline (+ grace), points by the mode's engine. The caller holds the session
+    row lock.
+    """
+    if session.is_over:
+        raise GameOver
+    if number != session.current_number:
+        raise NotCurrentQuestion
+    question = current_question(session)
+    if question.answers.filter(player=player).exists():
+        raise AlreadyAnswered
+    if session.state != State.QUESTION_ACTIVE or now > question.ends_at + ANSWER_GRACE:
+        raise TooLate
+
+    engine = engine_for(session.mode)
+    is_correct = engine.check_answer(question.content, option_id)
+    elapsed_ms = max(0, (now - question.started_at) // timedelta(milliseconds=1))
+    points = engine.score(question.content, is_correct, elapsed_ms)
+    try:
+        with transaction.atomic():
+            PlayerAnswer.objects.create(
+                question=question,
+                player=player,
+                option_id=option_id,
+                received_at=now,
+                elapsed_ms=elapsed_ms,
+                is_correct=is_correct,
+                points=points,
+            )
+    except IntegrityError as error:  # a concurrent duplicate won the race
+        raise AlreadyAnswered from error
+    GamePlayer.objects.filter(pk=player.pk).update(
+        score=F("score") + points,
+        correct_count=F("correct_count") + (1 if is_correct else 0),
+    )
+    return question
 
 
 @transaction.atomic
@@ -165,7 +180,7 @@ def advance(session_id: UUID, after_number: int) -> None:
     now = clock.utc_now()
     session = GameSession.objects.select_for_update().get(pk=session_id)
     if session.is_live:
-        raise NotAllowedInThisGame  # in live rooms the host moves on (Phase 5)
+        raise NotAllowedInThisGame  # live rooms move on by themselves (apps.games.live)
     if session.state == State.QUESTION_ACTIVE:
         _close_if_expired(session, current_question(session), now)
     if session.state != State.QUESTION_ENDED or session.current_number != after_number:
@@ -185,7 +200,7 @@ def advance(session_id: UUID, after_number: int) -> None:
     session.state = State.QUESTION_ACTIVE
     session.seq += 1
     session.save(update_fields=["current_number", "state", "seq", "updated_at"])
-    _open_question(current_question(session), now)
+    open_question(current_question(session), now)
 
 
 @transaction.atomic
@@ -218,7 +233,7 @@ def current_question(session: GameSession) -> GameQuestion:
     return session.questions.get(number=session.current_number)
 
 
-def _open_question(question: GameQuestion, now: datetime) -> None:
+def open_question(question: GameQuestion, now: datetime) -> None:
     question.started_at = now
     question.ends_at = now + timedelta(seconds=question.content["time_limit_seconds"])
     question.save(update_fields=["started_at", "ends_at"])
@@ -241,8 +256,8 @@ def _close_if_expired(session: GameSession, question: GameQuestion, now: datetim
 
 def _close_expired_question(session_id: UUID) -> None:
     session = GameSession.objects.get(pk=session_id)
-    if session.state != State.QUESTION_ACTIVE:
-        return
+    if session.is_live or session.state != State.QUESTION_ACTIVE:
+        return  # live rooms: apps.games.live.advance_due
     if clock.utc_now() <= current_question(session).ends_at + ANSWER_GRACE:
         return
     with transaction.atomic():

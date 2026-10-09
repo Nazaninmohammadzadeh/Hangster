@@ -1,14 +1,16 @@
 """The room WebSocket end to end: ASGI app, consumer, channel layer, database."""
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from channels.db import database_sync_to_async
 from channels.layers import channel_layers
 from channels.testing import WebsocketCommunicator
 
-from apps.games import consumers, rooms
-from apps.games.models import GamePlayer
+from apps.core import clock
+from apps.games import consumers, live, presence, rooms
+from apps.games.models import GameConnection, GameQuestion, GameSession
 from apps.quizzes.tests.factories import make_quiz
 from config.asgi import application
 
@@ -66,6 +68,25 @@ def online_of(state: dict) -> dict[str, bool]:
     return {player["nickname"]: player["online"] for player in state["payload"]["players"]}
 
 
+async def until(socket, check) -> dict:
+    """The first state that passes `check` (syncs of other changes, e.g. presence, are skipped)."""
+    while True:
+        event = await socket.receive_json_from(timeout=3)
+        if event["type"] == "game.state_sync" and check(event["payload"]):
+            return event["payload"]
+
+
+async def until_state(socket, name: str, *, number: int | None = None) -> dict:
+    return await until(
+        socket,
+        lambda state: state["state"] == name and number in (None, state["question_number"]),
+    )
+
+
+def sockets_of(player_id):
+    return GameConnection.objects.filter(player_id=player_id).count()
+
+
 async def test_auth_then_state_sync_with_presence(room):
     session, host, _guest = room
 
@@ -93,11 +114,10 @@ async def test_everyone_sees_players_come_and_go(room):
         session.room_code, user=None, nickname="Sara", avatar="cat"
     )
     assert online_of(await next_state(host_socket)) == {"Naz": True, "Ali": False, "Sara": False}
-    assert third.player.connections == 0
+    assert await database_sync_to_async(sockets_of)(third.player.pk) == 0
     await host_socket.disconnect()
 
-    host_player = await database_sync_to_async(GamePlayer.objects.get)(pk=host.player.pk)
-    assert host_player.connections == 0
+    assert await database_sync_to_async(sockets_of)(host.player.pk) == 0
 
 
 async def test_start_reaches_every_player_at_once(room):
@@ -111,7 +131,7 @@ async def test_start_reaches_every_player_at_once(room):
     for socket in (host_socket, guest_socket):
         state = await next_state(socket)
         assert state["payload"]["state"] == "countdown"
-        assert state["payload"]["room"]["countdown_ends_at"].endswith("Z")
+        assert state["payload"]["phase_ends_at"].endswith("Z")
     await host_socket.disconnect()
     await guest_socket.disconnect()
 
@@ -189,7 +209,7 @@ async def test_ping_pong_and_protocol_errors(room):
     await socket.disconnect()
 
 
-async def test_a_crashed_socket_still_takes_its_player_offline(room, monkeypatch):
+async def test_a_failed_sync_closes_the_socket_for_a_fresh_start(room, monkeypatch):
     session, host, _guest = room
     host_socket, _ = await authed(session.pk, host.token)
 
@@ -199,9 +219,158 @@ async def test_a_crashed_socket_still_takes_its_player_offline(room, monkeypatch
     monkeypatch.setattr(consumers, "_state_for", broken_state)
     await database_sync_to_async(rooms.join_room)(
         session.room_code, user=None, nickname="Sara", avatar="cat"
-    )  # the broadcast makes the host's consumer fail
+    )  # the broadcast makes the host's sync fail
 
-    with pytest.raises(RuntimeError, match="simulated failure"):
+    assert await closed_with(host_socket) == 1011  # the client reconnects and resyncs
+    await host_socket.wait()
+    assert await database_sync_to_async(sockets_of)(host.player.pk) == 0
+
+
+async def test_a_crashed_socket_still_takes_its_player_offline(room, monkeypatch):
+    session, host, _guest = room
+    host_socket, _ = await authed(session.pk, host.token)
+
+    def broken(self):
+        raise RuntimeError("simulated crash in the consumer")
+
+    monkeypatch.setattr(consumers.GameConsumer, "_request_sync", broken)
+    await database_sync_to_async(rooms.join_room)(
+        session.room_code, user=None, nickname="Sara", avatar="cat"
+    )
+
+    with pytest.raises(RuntimeError, match="simulated crash"):
         await host_socket.receive_output(timeout=3)
-    player = await database_sync_to_async(GamePlayer.objects.get)(pk=host.player.pk)
-    assert player.connections == 0
+    assert await database_sync_to_async(sockets_of)(host.player.pk) == 0
+
+
+# --- presence by heartbeat ------------------------------------------------------------
+
+
+def _silence(player_id, seconds: int) -> None:
+    """The player's socket stopped pinging `seconds` ago (e.g. the phone lost its network)."""
+    GameConnection.objects.filter(player_id=player_id).update(
+        last_seen_at=clock.utc_now() - timedelta(seconds=seconds)
+    )
+
+
+async def test_a_socket_that_went_silent_expires(room):
+    session, host, guest = room
+    host_socket, _ = await authed(session.pk, host.token)
+    guest_socket, _ = await authed(session.pk, guest.token)
+    await next_state(host_socket)  # Ali came online
+
+    timeout = presence.PRESENCE_TIMEOUT.total_seconds()
+    await database_sync_to_async(_silence)(guest.player.pk, timeout + 5)
+    await host_socket.send_json_to({"type": "game.ping", "request_id": "p1"})
+
+    # The host's heartbeat removes the dead socket and everyone is told.
+    received = [await host_socket.receive_json_from(timeout=3) for _ in range(2)]
+    assert sorted(event["type"] for event in received) == ["game.pong", "game.state_sync"]
+    state = next(event for event in received if event["type"] == "game.state_sync")
+    assert online_of(state) == {"Naz": True, "Ali": False}
+    assert await database_sync_to_async(sockets_of)(guest.player.pk) == 0
+
+    # Its own next ping brings it back.
+    await guest_socket.send_json_to({"type": "game.ping", "request_id": "p2"})
+    back = await until(host_socket, lambda state: all(p["online"] for p in state["players"]))
+    assert {p["nickname"] for p in back["players"]} == {"Naz", "Ali"}
+    await host_socket.disconnect()
+    await guest_socket.disconnect()
+
+
+# --- live play: the room moves on by itself -------------------------------------------
+
+
+@pytest.fixture
+def fast_phases(monkeypatch):
+    """Phase lengths short enough for tests that wait in real time."""
+    monkeypatch.setattr(rooms, "COUNTDOWN", timedelta(milliseconds=200))
+    monkeypatch.setattr(live, "REVEAL_TIME", timedelta(milliseconds=200))
+    monkeypatch.setattr(live, "LEADERBOARD_TIME", timedelta(milliseconds=200))
+
+
+def _shorten_questions(session_id, seconds: int) -> None:
+    for question in GameQuestion.objects.filter(session_id=session_id):
+        question.content["time_limit_seconds"] = seconds
+        question.save(update_fields=["content"])
+
+
+def _answer(session_id, seat, number: int, *, correct: bool = True) -> None:
+    content = GameQuestion.objects.get(session_id=session_id, number=number).content
+    option = next(o["id"] for o in content["options"] if o["is_correct"] is correct)
+    live.submit_answer(session_id, seat.player, number, option)
+
+
+async def test_a_whole_game_runs_on_the_server_clock(room, fast_phases):
+    session, host, guest = room
+    await database_sync_to_async(_shorten_questions)(session.pk, 1)
+    host_socket, _ = await authed(session.pk, host.token)
+    guest_socket, _ = await authed(session.pk, guest.token)
+
+    await database_sync_to_async(rooms.start_room)(session.pk, host.player)
+
+    # Nobody sends anything: the sockets wake up at each deadline and move the game on.
+    for socket in (host_socket, guest_socket):
+        question = await until_state(socket, "question_active", number=1)
+        assert question["question"]["answered_count"] == 0
+        assert "is_correct" not in str(question["question"])  # the answer stays on the server
+
+    # Both answer: the question ends at once, without waiting for its deadline.
+    await database_sync_to_async(_answer)(session.pk, host, 1)
+    # The others see how many answered — never what.
+    counted = await until(
+        guest_socket, lambda state: (state["question"] or {}).get("answered_count") == 1
+    )
+    assert counted["question"]["selected_option"] is None
+    await database_sync_to_async(_answer)(session.pk, guest, 1, correct=False)
+    for socket, outcome in ((host_socket, "correct"), (guest_socket, "wrong")):
+        ended = await until_state(socket, "question_ended", number=1)
+        assert ended["result"]["outcome"] == outcome
+        assert sorted(item["count"] for item in ended["reveal"]["distribution"]) == [0, 0, 1, 1]
+
+    board = await until_state(guest_socket, "leaderboard", number=1)
+    assert [row["nickname"] for row in board["standings"]] == ["Naz", "Ali"]
+
+    # Nobody answers question 2: it times out by itself.
+    timed_out = await until_state(guest_socket, "question_ended", number=2)
+    assert timed_out["result"]["outcome"] == "timeout"
+    await until_state(guest_socket, "leaderboard", number=2)
+    await until_state(guest_socket, "question_ended", number=3)
+
+    finished = await until_state(guest_socket, "finished")
+    assert finished["standings"][0]["nickname"] == "Naz"
+    assert finished["summary"]["question_count"] == 3
+    assert await closed_with(guest_socket) == consumers.CLOSE_GAME_OVER
+    await host_socket.disconnect()
+
+
+async def test_the_room_carries_on_without_the_host(room, fast_phases):
+    session, host, guest = room
+    await database_sync_to_async(_shorten_questions)(session.pk, 1)
+    host_socket, _ = await authed(session.pk, host.token)
+    guest_socket, _ = await authed(session.pk, guest.token)
+    await database_sync_to_async(rooms.start_room)(session.pk, host.player)
+
+    await host_socket.disconnect()  # the host's phone goes to the background
+
+    assert (await until_state(guest_socket, "question_active", number=1))["room"]["host"][
+        "online"
+    ] is False
+    await until_state(guest_socket, "leaderboard", number=1)
+    await until_state(guest_socket, "question_active", number=2)
+    await guest_socket.disconnect()
+
+
+async def test_a_room_left_alone_catches_up_when_someone_returns(room, fast_phases):
+    session, host, guest = room
+    await database_sync_to_async(rooms.start_room)(session.pk, host.player)
+    # Nobody is connected while the countdown ends: no socket is there to move the game on.
+    await database_sync_to_async(GameSession.objects.filter(pk=session.pk).update)(
+        phase_ends_at=clock.utc_now() - timedelta(seconds=30)
+    )
+
+    _socket, state = await authed(session.pk, guest.token)
+
+    assert state["payload"]["state"] == "question_active"  # caught up when the socket came
+    assert state["payload"]["question_number"] == 1
+    await _socket.disconnect()

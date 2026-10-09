@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 from django.test import override_settings
 from rest_framework.test import APIClient
@@ -5,7 +7,7 @@ from rest_framework.test import APIClient
 from apps.core.testing import throttle_rates
 from apps.games import rooms
 from apps.games.models import GameSession
-from apps.quizzes.modes import GameMode
+from apps.quizzes.modes import MODE_RULES, GameMode
 from apps.quizzes.services import archive_quizzes
 from apps.quizzes.tests.factories import make_quiz
 
@@ -51,17 +53,28 @@ def test_a_guest_hosts_a_room(quiz, clock):
     room = game["room"]
     assert len(room["code"]) == 6 and room["code"].isdigit()
     assert (room["min_players"], room["max_players"]) == (2, 20)
-    assert room["countdown_ends_at"] is None
-    assert game["players"] == [
-        {
-            "id": game["me"]["id"],
-            "nickname": "Naz",
-            "avatar": {"key": "owl", "emoji": "🦉", "color": "#78716C"},
-            "is_host": True,
-            "online": False,  # online = connected over the WebSocket
-        }
-    ]
-    assert game["me"] == {"id": game["me"]["id"], "is_host": True, "left": False}
+    assert game["phase_ends_at"] is None
+    host = {
+        "id": game["me"]["id"],
+        "nickname": "Naz",
+        "avatar": {"key": "owl", "emoji": "🦉", "color": "#78716C"},
+        "is_host": True,
+        "online": False,  # online = connected over the WebSocket
+    }
+    assert game["players"] == [host]
+    assert room["host"] == {**host, "plays": True}
+    assert game["me"] == {"id": game["me"]["id"], "is_host": True, "plays": True, "left": False}
+
+
+def test_a_screen_hosts_without_playing(api_client, quiz, clock):
+    response = api_client.post(HOST_URL, {"quiz": "capitals", "plays": False}, format="json")
+
+    assert response.status_code == 201
+    game = response.json()["game"]
+    assert game["players"] == []  # the screen is not a player
+    assert game["room"]["host"]["nickname"] == "Host"
+    assert game["room"]["host"]["plays"] is False
+    assert game["me"]["plays"] is False
 
 
 def test_signed_in_hosts_use_their_profile(auth_client, user, quiz, clock):
@@ -82,13 +95,14 @@ def test_guests_need_a_name(api_client, quiz, clock):
     assert response.json()["error"]["fields"]["nickname"][0]["code"] == "required"
 
 
-def test_rooms_can_be_hosted_for_every_mode(clock):
+def test_only_modes_with_live_play_can_be_hosted(api_client, clock):
+    make_quiz(slug="facts", mode=GameMode.TRUE_FALSE, questions=3)
     make_quiz(slug="party", mode=GameMode.MOST_LIKELY_TO)
 
-    game = host_room(APIClient(), slug="party")
-
-    assert game["mode"] == "most_likely_to"
-    assert game["room"]["min_players"] == 3
+    assert host_room(APIClient(), slug="facts")["mode"] == "true_false"
+    party = api_client.post(HOST_URL, {"quiz": "party", "nickname": "Naz"}, format="json")
+    assert party.status_code == 400
+    assert party.json()["error"]["code"] == "not_live_playable"  # its engine: a later phase
 
 
 def test_room_codes_are_unique_among_open_rooms(quiz, clock, monkeypatch):
@@ -202,14 +216,29 @@ def test_only_the_host_starts_and_only_with_enough_players(quiz, clock):
 
     started = host.post(start_url).json()
     assert started["state"] == "countdown"
-    assert started["room"]["countdown_ends_at"] == "2026-10-03T12:00:03.000Z"
+    assert started["phase_ends_at"] == "2026-10-03T12:00:03.000Z"
     clock.advance(seconds=1)
     again = host.post(start_url).json()  # a retried request changes nothing
-    assert again["room"]["countdown_ends_at"] == "2026-10-03T12:00:03.000Z"
+    assert again["phase_ends_at"] == "2026-10-03T12:00:03.000Z"
     assert again["seq"] == started["seq"]
 
 
-def test_party_modes_need_their_minimum(clock):
+def test_a_screen_host_needs_two_players(api_client, quiz, clock):
+    response = api_client.post(HOST_URL, {"quiz": "capitals", "plays": False}, format="json")
+    data = response.json()
+    api_client.credentials(HTTP_AUTHORIZATION=f"Player {data['player_token']}")
+    start_url = f"/api/games/{data['game']['id']}/start/"
+    joined(APIClient(), data["game"]["room"]["code"], "Ali")
+
+    assert api_client.post(start_url).json()["error"]["code"] == "not_enough_players"
+    joined(APIClient(), data["game"]["room"]["code"], "Sara")
+    assert api_client.post(start_url).json()["state"] == "countdown"
+
+
+def test_party_modes_need_their_minimum(clock, monkeypatch):
+    # Once a party mode can be played live, its own minimum applies (Most Likely To: 3).
+    rules = dataclasses.replace(MODE_RULES[GameMode.MOST_LIKELY_TO], live_playable=True)
+    monkeypatch.setitem(MODE_RULES, GameMode.MOST_LIKELY_TO, rules)
     make_quiz(slug="party", mode=GameMode.MOST_LIKELY_TO)
     host = APIClient()
     game = host_room(host, slug="party")
@@ -247,22 +276,13 @@ def test_the_host_leaving_closes_the_room(quiz, clock):
     assert join_room(APIClient(), game["room"]["code"], "Sara").status_code == 404
 
 
-def test_solo_actions_are_refused_in_rooms(quiz, clock):
+def test_quitting_a_room_means_leaving_it(quiz, clock):
     host = APIClient()
     game = host_room(host)
 
-    answer = host.post(
-        f"/api/games/{game['id']}/answers/",
-        {"question": 1, "option": "00000000-0000-0000-0000-000000000001"},
-        format="json",
-    )
     quit_ = host.post(f"/api/games/{game['id']}/abandon/")
 
-    assert answer.json()["error"]["code"] == "not_allowed_in_this_game"
     assert quit_.json()["error"]["code"] == "not_allowed_in_this_game"
-    assert host.post(f"/api/games/{game['id']}/next/", {"after": 1}, format="json").json()["error"][
-        "code"
-    ] == ("not_allowed_in_this_game")
 
 
 def test_archiving_the_quiz_closes_its_open_rooms(quiz, clock):
