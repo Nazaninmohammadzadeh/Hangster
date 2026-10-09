@@ -6,7 +6,14 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 
-import { gamesApi, type GameCredential, type GameState } from '@/lib/api/games';
+import {
+  gamesApi,
+  OVER_STATES,
+  type GameCredential,
+  type GameStart,
+  type GameState,
+  type RoomIdentity,
+} from '@/lib/api/games';
 import { clearActiveGame, setActiveGame } from '@/lib/games/active-game';
 
 export const gameKeys = {
@@ -20,9 +27,9 @@ function newest(current: GameState | undefined, incoming: GameState): GameState 
   return current && current.seq > incoming.seq ? current : incoming;
 }
 
-/** A game that is over no longer needs "Continue playing"; a finished one joins the history. */
+/** A game that is over (or left) no longer needs "Continue"; a finished one joins the history. */
 function followUp(queryClient: QueryClient, state: GameState): void {
-  if (state.state === 'finished' || state.state === 'abandoned' || state.state === 'cancelled') {
+  if (OVER_STATES.includes(state.state) || state.me.left) {
     void clearActiveGame(state.id);
   }
   if (state.state === 'finished') {
@@ -71,15 +78,38 @@ export function useGameAction<TVariables>(
   });
 }
 
+/** Remembers a game this device just entered (for its token and "Continue"). */
+async function enterGame(queryClient: QueryClient, { player_token, game }: GameStart) {
+  queryClient.setQueryData(gameKeys.detail(game.id), game);
+  await setActiveGame({ id: game.id, token: player_token, quizTitle: game.quiz.title });
+}
+
 export function useStartSoloGame() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ quizSlug, signedIn }: { quizSlug: string; signedIn: boolean }) =>
       gamesApi.startSolo(quizSlug, { signedIn }),
-    onSuccess: async ({ player_token, game }) => {
-      queryClient.setQueryData(gameKeys.detail(game.id), game);
-      await setActiveGame({ id: game.id, token: player_token, quizTitle: game.quiz.title });
-    },
+    onSuccess: (start) => enterGame(queryClient, start),
+  });
+}
+
+type RoomRequest = RoomIdentity & { signedIn: boolean };
+
+export function useHostRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ quizSlug, signedIn, ...identity }: RoomRequest & { quizSlug: string }) =>
+      gamesApi.hostRoom(quizSlug, identity, { signedIn }),
+    onSuccess: (start) => enterGame(queryClient, start),
+  });
+}
+
+export function useJoinRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, signedIn, ...identity }: RoomRequest & { code: string }) =>
+      gamesApi.joinRoom(code, identity, { signedIn }),
+    onSuccess: (start) => enterGame(queryClient, start),
   });
 }
 

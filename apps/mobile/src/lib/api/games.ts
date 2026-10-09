@@ -9,12 +9,24 @@
 
 import { serverClock } from '@/lib/games/server-clock';
 
+import type { Avatar } from './auth';
 import type { CategoryRef, GameMode, Page, QuizCover } from './catalog';
 import { apiRequest, type ApiRequestOptions } from './client';
 
-/** `abandoned`: the player quit; `cancelled`: ended because the quiz was removed meanwhile. */
+/**
+ * `lobby`/`countdown`: live rooms before the first question. `abandoned`: the player quit
+ * (solo) or the host closed the room. `cancelled`: the quiz was removed meanwhile.
+ */
 export type GameStateName =
-  'question_active' | 'question_ended' | 'finished' | 'abandoned' | 'cancelled';
+  | 'lobby'
+  | 'countdown'
+  | 'question_active'
+  | 'question_ended'
+  | 'finished'
+  | 'abandoned'
+  | 'cancelled';
+
+export const OVER_STATES: readonly GameStateName[] = ['finished', 'abandoned', 'cancelled'];
 export type Outcome = 'correct' | 'wrong' | 'timeout';
 
 export type GameOption = { id: string; text: string };
@@ -56,9 +68,27 @@ export type GameQuizInfo = {
   category: CategoryRef;
 };
 
+export type RoomInfo = {
+  /** 6 digits players join with. */
+  code: string;
+  max_players: number;
+  min_players: number;
+  /** Set when the host starts: the first question opens then (live questions: Phase 5). */
+  countdown_ends_at: string | null;
+};
+
+export type RoomPlayer = {
+  id: string;
+  nickname: string;
+  avatar: Avatar;
+  is_host: boolean;
+  /** Connected over the WebSocket right now. */
+  online: boolean;
+};
+
 export type GameState = {
   id: string;
-  kind: 'solo';
+  kind: 'solo' | 'live';
   mode: GameMode;
   state: GameStateName;
   /** Grows with every server-side change: a lower seq is an older state. */
@@ -74,7 +104,15 @@ export type GameState = {
   question: GameQuestion | null;
   result: QuestionResult | null;
   summary: GameSummary | null;
+  /** Live rooms only (null for solo games). */
+  room: RoomInfo | null;
+  /** Live rooms: everyone still in the room, in joining order (empty for solo games). */
+  players: RoomPlayer[];
+  me: { id: string; is_host: boolean; left: boolean };
 };
+
+/** Name and avatar in a room; signed-in players may leave them out to use their profile's. */
+export type RoomIdentity = { nickname?: string; avatar?: string };
 
 export type GameStart = { player_token: string; game: GameState };
 
@@ -119,6 +157,54 @@ export const gamesApi = {
     });
     serverClock.observe(data.game.server_time, sentAt, Date.now());
     return data;
+  },
+
+  /** Open a live room for a quiz; the caller is its host (guests too). */
+  async hostRoom(
+    quizSlug: string,
+    identity: RoomIdentity,
+    { signedIn }: { signedIn: boolean },
+  ): Promise<GameStart> {
+    const sentAt = Date.now();
+    const { data } = await apiRequest<GameStart>('/api/games/live/', {
+      method: 'POST',
+      json: { quiz: quizSlug, ...identity },
+      auth: signedIn,
+    });
+    serverClock.observe(data.game.server_time, sentAt, Date.now());
+    return data;
+  },
+
+  /** Join a room in its lobby with the 6-digit code. */
+  async joinRoom(
+    code: string,
+    identity: RoomIdentity,
+    { signedIn }: { signedIn: boolean },
+  ): Promise<GameStart> {
+    const sentAt = Date.now();
+    const { data } = await apiRequest<GameStart>('/api/games/join/', {
+      method: 'POST',
+      json: { code, ...identity },
+      auth: signedIn,
+    });
+    serverClock.observe(data.game.server_time, sentAt, Date.now());
+    return data;
+  },
+
+  /** Host only; safe to repeat. */
+  start(id: string, credential: GameCredential): Promise<GameState> {
+    return gameRequest<GameState>(`/api/games/${id}/start/`, {
+      ...credentialOptions(credential),
+      method: 'POST',
+    });
+  },
+
+  /** Leave a room for good (the host leaving closes it). */
+  leave(id: string, credential: GameCredential): Promise<GameState> {
+    return gameRequest<GameState>(`/api/games/${id}/leave/`, {
+      ...credentialOptions(credential),
+      method: 'POST',
+    });
   },
 
   state(id: string, credential: GameCredential, signal?: AbortSignal): Promise<GameState> {

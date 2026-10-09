@@ -1,6 +1,6 @@
 /** Game payloads for automated tests (shapes match docs/api.md). Never used by the app. */
 
-import type { GameState, QuestionResult } from './games';
+import type { GameState, QuestionResult, RoomPlayer } from './games';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -46,8 +46,44 @@ export function activeGame(overrides: Partial<GameState> = {}): GameState {
     },
     result: null,
     summary: null,
+    room: null,
+    players: [],
+    me: { id: 'p1', is_host: false, left: false },
     ...overrides,
   };
+}
+
+export const HOST: RoomPlayer = {
+  id: 'p1',
+  nickname: 'Naz',
+  avatar: { key: 'owl', emoji: '🦉', color: '#78716C' },
+  is_host: true,
+  online: true,
+};
+
+export const GUEST: RoomPlayer = {
+  id: 'p2',
+  nickname: 'Ali',
+  avatar: { key: 'fox', emoji: '🦊', color: '#F97316' },
+  is_host: false,
+  online: false,
+};
+
+/** A live room waiting in its lobby, seen by its host (pass `me` to see it as the guest). */
+export function lobbyGame(overrides: Partial<GameState> = {}): GameState {
+  return activeGame({
+    id: 'room1',
+    kind: 'live',
+    state: 'lobby',
+    seq: 3,
+    question_number: 0,
+    question_count: 10,
+    question: null,
+    room: { code: '483921', max_players: 20, min_players: 2, countdown_ends_at: null },
+    players: [HOST, GUEST],
+    me: { id: 'p1', is_host: true, left: false },
+    ...overrides,
+  });
 }
 
 export function endedGame(
