@@ -45,7 +45,7 @@ class DiscoverView(APIView):
 
 
 class QuizListView(ListAPIView):
-    """Search and browse listed quizzes: ?q=&category=&mode=&language=&ordering=&page="""
+    """Search and browse listed quizzes: ?q=&category=&mode=&language=&live=&ordering=&page="""
 
     permission_classes = [AllowAny]
     authentication_classes = [PublicEndpointAuthentication]
@@ -62,6 +62,7 @@ class QuizListView(ListAPIView):
             category=data.get("category", ""),
             mode=data.get("mode", ""),
             language=data.get("language", ""),
+            live=data["live"],
             ordering=data["ordering"],
         )
 

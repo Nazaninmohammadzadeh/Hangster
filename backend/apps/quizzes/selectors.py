@@ -11,7 +11,7 @@ from django.db.models import Count, Q, QuerySet, Sum
 from django.db.models.functions import Coalesce
 
 from apps.quizzes.models import Category, Quiz
-from apps.quizzes.modes import SOCIAL_MODES
+from apps.quizzes.modes import MODE_RULES, SOCIAL_MODES
 
 ORDERINGS: dict[str, tuple[str, ...]] = {
     # Deterministic for now (master plan §18); recency-weighted signals come later.
@@ -49,6 +49,7 @@ def filter_quizzes(
     category: str = "",
     mode: str = "",
     language: str = "",
+    live: bool = False,
     ordering: str = DEFAULT_ORDERING,
 ) -> QuerySet[Quiz]:
     queryset = listed_quizzes()
@@ -60,6 +61,9 @@ def filter_quizzes(
         queryset = queryset.filter(game_mode=mode)
     if language:
         queryset = queryset.filter(language=language)
+    if live:
+        playable = [mode for mode, rules in MODE_RULES.items() if rules.live_playable]
+        queryset = queryset.filter(game_mode__in=playable)
     return queryset.order_by(*ORDERINGS[ordering])
 
 

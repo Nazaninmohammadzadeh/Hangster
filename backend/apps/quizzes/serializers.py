@@ -116,4 +116,6 @@ class QuizFilterSerializer(serializers.Serializer):
     category = serializers.SlugField(required=False, allow_blank=True, max_length=40)
     mode = serializers.ChoiceField(choices=GameMode.choices, required=False, allow_blank=True)
     language = serializers.CharField(required=False, allow_blank=True, max_length=10)
+    #: Only quizzes that can be played in a live room already.
+    live = serializers.BooleanField(required=False, default=False)
     ordering = serializers.ChoiceField(choices=list(ORDERINGS), required=False, default="trending")
