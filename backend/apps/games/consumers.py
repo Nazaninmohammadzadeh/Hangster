@@ -41,17 +41,30 @@ def _game_exists(session_id: str) -> bool:
 
 class GameConsumer(EnvelopeConsumer):
     domain = "game"
+    player_id = None
+    _online = False
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # A consumer that crashed (e.g. the channel layer failed) never gets
+            # `disconnect`; without this its player would stay "online" for ever.
+            await self._go_offline()
 
     async def connect(self) -> None:
         self.session_id = str(self.scope["url_route"]["kwargs"]["session_id"])
-        self.player_id = None
         await self.accept()
         self._auth_deadline = asyncio.create_task(self._close_unless_authenticated())
 
     async def disconnect(self, code: int) -> None:
         self._auth_deadline.cancel()
-        if self.player_id is None:
+        await self._go_offline()
+
+    async def _go_offline(self) -> None:
+        if not self._online:
             return
+        self._online = False
         with contextlib.suppress(Exception):
             await self.channel_layer.group_discard(group_name(self.session_id), self.channel_name)
         await database_sync_to_async(rooms.set_connected)(self.player_id, connected=False)
@@ -94,6 +107,7 @@ class GameConsumer(EnvelopeConsumer):
         await database_sync_to_async(rooms.set_connected)(
             player_id, connected=True, skip_channel=self.channel_name
         )
+        self._online = True
         await self._send_state(request_id=request_id)
 
     async def game_changed(self, event: dict[str, Any]) -> None:

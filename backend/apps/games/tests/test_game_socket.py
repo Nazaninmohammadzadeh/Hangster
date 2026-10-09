@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from asgiref.sync import sync_to_async
+from channels.db import database_sync_to_async
 from channels.layers import channel_layers
 from channels.testing import WebsocketCommunicator
 
@@ -89,14 +89,14 @@ async def test_everyone_sees_players_come_and_go(room):
     await guest_socket.disconnect()
     assert online_of(await next_state(host_socket)) == {"Naz": True, "Ali": False}
 
-    third = await sync_to_async(rooms.join_room)(
+    third = await database_sync_to_async(rooms.join_room)(
         session.room_code, user=None, nickname="Sara", avatar="cat"
     )
     assert online_of(await next_state(host_socket)) == {"Naz": True, "Ali": False, "Sara": False}
     assert third.player.connections == 0
     await host_socket.disconnect()
 
-    host_player = await sync_to_async(GamePlayer.objects.get)(pk=host.player.pk)
+    host_player = await database_sync_to_async(GamePlayer.objects.get)(pk=host.player.pk)
     assert host_player.connections == 0
 
 
@@ -106,7 +106,7 @@ async def test_start_reaches_every_player_at_once(room):
     guest_socket, _ = await authed(session.pk, guest.token)
     await next_state(host_socket)  # the guest came online
 
-    await sync_to_async(rooms.start_room)(session.pk, host.player)
+    await database_sync_to_async(rooms.start_room)(session.pk, host.player)
 
     for socket in (host_socket, guest_socket):
         state = await next_state(socket)
@@ -120,7 +120,7 @@ async def test_the_room_closing_ends_every_socket(room):
     session, host, guest = room
     guest_socket, _ = await authed(session.pk, guest.token)
 
-    await sync_to_async(rooms.leave_room)(session.pk, host.player)
+    await database_sync_to_async(rooms.leave_room)(session.pk, host.player)
 
     state = await next_state(guest_socket)
     assert state["payload"]["state"] == "abandoned"
@@ -131,7 +131,7 @@ async def test_a_player_who_left_is_shown_out(room):
     session, _host, guest = room
     socket, _ = await authed(session.pk, guest.token)
 
-    await sync_to_async(rooms.leave_room)(session.pk, guest.player)
+    await database_sync_to_async(rooms.leave_room)(session.pk, guest.player)
 
     assert (await next_state(socket))["payload"]["me"]["left"] is True
     assert await closed_with(socket) == rooms.CLOSE_NOT_ALLOWED
@@ -187,3 +187,21 @@ async def test_ping_pong_and_protocol_errors(room):
     error = await socket.receive_json_from(timeout=3)
     assert (error["type"], error["payload"]["code"]) == ("game.error", "unknown_type")
     await socket.disconnect()
+
+
+async def test_a_crashed_socket_still_takes_its_player_offline(room, monkeypatch):
+    session, host, _guest = room
+    host_socket, _ = await authed(session.pk, host.token)
+
+    def broken_state(player_id):
+        raise RuntimeError("simulated failure while building the state")
+
+    monkeypatch.setattr(consumers, "_state_for", broken_state)
+    await database_sync_to_async(rooms.join_room)(
+        session.room_code, user=None, nickname="Sara", avatar="cat"
+    )  # the broadcast makes the host's consumer fail
+
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        await host_socket.receive_output(timeout=3)
+    player = await database_sync_to_async(GamePlayer.objects.get)(pk=host.player.pk)
+    assert player.connections == 0
