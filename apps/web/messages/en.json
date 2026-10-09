@@ -7,8 +7,9 @@
     "brand": "Hangster",
     "eyebrow": "Quiz night · Party games · Friend quizzes",
     "headline": "What do you want to play tonight?",
-    "lede": "Trivia, couple games, Most Likely To and quizzes made by your friends — all in one room. Live rooms, hosting and joining from the browser are on the way.",
-    "foundationNote": "This build verifies the platform foundation."
+    "lede": "Trivia, couple games, Most Likely To and quizzes made by your friends — all in one room.",
+    "foundationNote": "Got a code from a friend? Join their room right here in the browser.",
+    "joinCta": "Join a game"
   },
   "status": {
     "title": "System status",
@@ -61,5 +62,49 @@
       "network": "Can't reach Hangster. Check your connection and try again.",
       "unexpected": "Something went wrong. Please try again."
     }
+  },
+  "join": {
+    "metaTitle": "Join a game — Hangster",
+    "title": "Join a game",
+    "intro": "Enter the 6-digit code shown on the host's screen. No account or app needed.",
+    "code": "Room code",
+    "nickname": "Your name in the game",
+    "avatar": "Avatar",
+    "submit": "Join",
+    "joining": "Joining…",
+    "errors": {
+      "code": "Enter the 6-digit code.",
+      "nickname": "Enter a name (up to 30 characters).",
+      "room_not_found": "No open room uses this code.",
+      "room_full": "This room is full.",
+      "game_already_started": "This game has already started.",
+      "nickname_taken": "Someone in this room already uses this name.",
+      "throttled": "Too many attempts. Try again in {seconds} seconds.",
+      "network": "Can't reach Hangster. Check your connection and try again.",
+      "unexpected": "Something went wrong. Please try again."
+    }
+  },
+  "room": {
+    "metaTitle": "Game room — Hangster",
+    "code": "Room code",
+    "players": "Players {count} / {max}",
+    "host": "Host",
+    "you": "You",
+    "online": "Online",
+    "offline": "Offline",
+    "waitingForHost": "Waiting for the host to start…",
+    "hostStartsOnPhone": "The host starts the game from their phone.",
+    "leave": "Leave room",
+    "leaveConfirm": "Leave this room? You can join again with the code until the game starts.",
+    "connecting": "Connecting…",
+    "reconnecting": "Connection lost — reconnecting…",
+    "startsIn": "Starting in",
+    "started": "The game has started!",
+    "startedNote": "Live questions arrive in the next update. For now this checks that every device moves on together.",
+    "closedByHost": "The host closed the room.",
+    "cancelled": "This quiz is no longer available, so the game was ended.",
+    "youLeft": "You left the room.",
+    "notInThisTab": "This room isn't open in this browser tab.",
+    "joinAgain": "Join a game"
   }
 }

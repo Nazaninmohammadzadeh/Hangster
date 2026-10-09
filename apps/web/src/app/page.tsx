@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { SiteHeader } from '@/components/site-header';
@@ -18,7 +19,12 @@ export default async function HomePage() {
             {t('headline')}
           </h1>
           <p className="text-muted max-w-xl text-lg">{t('lede')}</p>
-          <p className="text-muted text-sm">{t('foundationNote')}</p>
+          <p className="text-muted">{t('foundationNote')}</p>
+          <Link
+            href="/join"
+            className="bg-primary text-on-primary focus-visible:outline-primary self-start rounded-full px-6 py-3 font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
+            {t('joinCta')}
+          </Link>
         </section>
 
         {SHOW_DIAGNOSTICS ? (
