@@ -283,7 +283,12 @@ deadlines (Phase 5). Seats and commands go over REST; live updates come over the
 - Leaving is final for that seat. The host leaving closes the room for everyone (`abandoned`).
   A host who only disconnects doesn't stop the game; it carries on by itself.
 - A finished live game counts as a play of the quiz and appears in the history of signed-in
-  players.
+  players (history items add `kind` and `scored`).
+- **Opinion games** (This or That, `scored: false`): any option counts, no points, no
+  leaderboard (reveal → next question); `result.outcome` is `voted`; the reveal adds each
+  option's `voters` and the `majority_option`; at the end `group_results` and `my_results`
+  replace `standings` and `summary` (shapes in
+  [realtime-protocol.md](realtime-protocol.md#play-payload-in-gamestate_sync)).
 - `abandon/` is solo only (`not_allowed_in_this_game` in a room — players leave instead);
   `start/` and `leave/` answer it in a solo game.
 

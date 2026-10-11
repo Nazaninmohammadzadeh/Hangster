@@ -149,15 +149,18 @@ Terminal states: `FINISHED`, `ABANDONED` (the solo player quit, or the room's ho
 Implemented in `backend/apps/quizzes/modes.py` (Phase 2). Every mode and question-type string
 comes from two enums, and each mode's content rules live in `MODE_RULES`:
 
-| Mode | Question types (options) | Answers | Solo | Min players | Default time / points |
-| --- | --- | --- | --- | --- | --- |
-| `classic_quiz` | `multiple_choice` (2–4), `true_false` (2) | exactly one correct | yes | 1 | 20 s / 1000 |
-| `true_false` | `true_false` (2) | exactly one correct | yes | 1 | 15 s / 1000 |
-| `this_or_that` | `this_or_that` (2) | opinion (no correct option) | no | 2 | 10 s / 0 |
-| `would_you_rather` | `would_you_rather` (2) | opinion | no | 2 | 15 s / 0 |
-| `most_likely_to` | `most_likely_to` (0 — players are the options at runtime) | opinion | no | 3 | 15 s / 0 |
-| `who_knows_me` | `multiple_choice` (2–4) | the target player's answer, chosen at runtime | no | 2 | 20 s / 1000 |
-| `couple_match` | `multiple_choice` (2–4) | the partner's answer, chosen at runtime | no | 2 | 20 s / 0 |
+| Mode | Question types (options) | Answers | Solo | Live | Min players | Default time / points |
+| --- | --- | --- | --- | --- | --- | --- |
+| `classic_quiz` | `multiple_choice` (2–4), `true_false` (2) | exactly one correct | yes | yes (P5) | 1 | 20 s / 1000 |
+| `true_false` | `true_false` (2) | exactly one correct | yes | yes (P5) | 1 | 15 s / 1000 |
+| `this_or_that` | `this_or_that` (2) | opinion (no correct option) | no | yes (P6) | 2 | 10 s / 0 |
+| `would_you_rather` | `would_you_rather` (2) | opinion | no | P7 | 2 | 15 s / 0 |
+| `most_likely_to` | `most_likely_to` (0 — players are the options at runtime) | opinion | no | P8 | 3 | 15 s / 0 |
+| `who_knows_me` | `multiple_choice` (2–4) | the target player's answer, chosen at runtime | no | P9 | 2 | 20 s / 1000 |
+| `couple_match` | `multiple_choice` (2–4) | the partner's answer, chosen at runtime | no | P10 | 2 | 20 s / 0 |
+
+`live_playable` in the registry switches a mode on for live rooms once its engine exists; the
+quiz API exposes it (`is_live_playable`, `?live=true`), so clients never list modes.
 
 All modes: 3–50 questions, time limits 5–120 s, points ≤ 2000. `open_text` and
 `player_selection` question types are reserved; no mode accepts them yet. Publish validation
@@ -165,6 +168,26 @@ All modes: 3–50 questions, time limits 5–120 s, points ≤ 2000. `open_text`
 the engine's mode classes (below) will read the same registry.
 
 ## Mode interface
+
+Implemented (`backend/apps/games/engines.py`): each mode has an engine; the lifecycle, timing,
+persistence and per-player views are shared (`services.py`, `live.py`, `serializers.py`).
+
+```python
+class ModeEngine(Protocol):
+    scored: bool  # points + leaderboard; False: votes, who chose what, group results
+
+    def question_view(self, content) -> dict: ...      # what players see (never the answer)
+    def check_answer(self, content, option_id) -> bool | None: ...  # None = opinion
+    def score(self, content, is_correct, elapsed_ms) -> int: ...
+    def reveal(self, content) -> dict: ...             # what everyone sees after the end
+```
+
+| Engine | Modes | Notes |
+| --- | --- | --- |
+| `ClassicQuizEngine` | classic quiz, true/false | one correct option, speed-weighted points |
+| `OpinionEngine` | This or That (Phase 6; Would You Rather in Phase 7) | any option counts, 0 points, no correct option |
+
+The original sketch, kept for the modes still to come:
 
 ```python
 class GameMode(Protocol):
@@ -191,8 +214,23 @@ Modes are registered in a single registry keyed by an enum — no free-form stri
 | `WHO_KNOWS_ME`      | 9     | target's answer | matches with target, points          |
 | `COUPLE_MATCH`      | 10    | partner's answer| match rate per pair                  |
 
-The frontend renders by `mode` + `mode_config` received from the backend; it contains no
-scoring rules.
+The frontend renders by `scored`, `mode` and `question.type` received from the backend; it
+contains no scoring rules.
+
+## Opinion games (This or That — implemented in Phase 6)
+
+- Same room cycle without the leaderboard: countdown → question (10 s) → reveal (6 s) → next
+  question … → finished. The host may end a reveal early.
+- A vote is an answer with `is_correct = null` and 0 points; one per player, before the
+  deadline, as for every mode. The question ends once every connected player voted.
+- Reveal: per option `count`, `percent` (whole numbers adding up to 100, largest remainder),
+  `voters` (who chose it — the point of the game) and the `majority_option` (null on a tie).
+  Nothing is revealed while the question is open.
+- End: `group_results` — every question's split, the most united question (highest winning
+  share, at least 2 votes), the most divided one (lowest winning share), the pair of players
+  who agreed most often (share, then count); `my_results` — votes cast, times with the
+  majority, best match. Completed games count as plays and appear in the history
+  (`scored: false`).
 
 ## Scoring (classic quiz — implemented in Phase 3)
 

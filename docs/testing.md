@@ -47,7 +47,26 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 5, 2026-10-11)
+## Current results (Phase 6, 2026-10-11)
+
+| Suite                         | Result                       |
+| ----------------------------- | ---------------------------- |
+| Backend pytest                | 290 passed (Phase 5: 282) — new: This or That votes have no right answer and no points, nothing revealed before the end, the split with percentages and voters plus the majority, no majority on a tie, no leaderboard between questions (host skip goes to the next question), group results (most united/divided, most alike pair, own majority count and best match), a screen host sees group results only, history marks vote games unscored, percentages always add up to 100 |
+| Backend Ruff lint / format    | clean / clean                |
+| Backend migrations check      | no missing migrations        |
+| Mobile Jest                   | 160 passed (29 suites; Phase 5: 154) — new: voting on choice cards without a score, the split with voters, majority/minority/tie/no-vote messages, group results |
+| Mobile ESLint / Prettier / tsc | clean / clean / clean       |
+| Mobile `expo export -p android` | bundle built (Hermes, 4.2 MB: Reanimated is now used) |
+| Web ESLint / tsc / Playwright | clean / clean / 42 passed (Phase 5: 38) — new: a browser player votes, sees the split and the group results; the shared screen shows the choices, the split with voters (nothing personal), Enter skips, group results |
+
+Also verified against the real running stack: a 10-question *This or That: Food Fight* game
+hosted on the web host screen with two scripted players and the mobile app (Expo web preview)
+as a third — choice cards, *You're with the majority 👍* with 67% / 33% and the voters' avatars
+on phone and screen, *Next question* without a leaderboard, questions running to the deadline
+when the phone didn't vote, and the group results on both (most united: Burger 67%, most
+divided shown with both sides after a fix, most alike pair, best match).
+
+### Phase 5 results (2026-10-11)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |

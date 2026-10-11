@@ -906,8 +906,113 @@ clock.
 | Overall | DEFERRED — the product owner continued without testing ("tamam devam et", 2026-10-11; the server shows no rooms played after the report). Run together with the Phase 6 gate (same devices); `phase-5/live-quiz` stays unmerged until then |
 | Open issues | All MT-GAME tests NOT RUN |
 
+---
+
+## Phase 6 — This or That (run together with the Phase 5 tests)
+
+Group voting without right answers: the split in percentages, who chose what, and group
+results at the end. Same devices and servers as Phase 5 (A = host screen at
+http://192.168.1.173:3000/host, B = phone in Expo Go — reopen the project, Metro restarted —
+C = second phone or browser window). Do the Phase 5 tests (MT-GAME-…) in the same session.
+
+### MT-TOO-001 — Host a This or That game
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | 1. On A pick **This or That: Food Fight** → **Host this game** 2. Join with B and C 3. Start |
+| Expected result | Lobby as in Phase 5. After 3-2-1 every device shows *Pizza or burger?*: on B and C two big cards *Pizza* — *or* — *Burger*, a 10-second bar, *0 of 2 voted* (the screen doesn't vote), no score anywhere; A shows both choices large |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-002 — Vote and see the split
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A question is open |
+| Steps | Vote **Pizza** on B and **Burger** on C |
+| Expected result | After each vote the count rises (*1 of 2 voted*); B shows *Voted! Waiting for the others…* and the other card can't be tapped. When both voted the question ends at once: bars grow from the left to *50%* / *50%*, each side shows the avatar of whoever chose it, B and C read *Split right down the middle!*; A shows the same split with avatars and *Next question in 6 s* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-003 — Majority and minority
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Next question |
+| Steps | Vote the same on B and C (with three players: two the same, one different) |
+| Expected result | *You're with the majority 👍* for the larger side, *You're in the minority 🦄* for the other; percentages add up to 100 (e.g. 67% / 33%) |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-004 — No vote
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Next question |
+| Steps | Don't vote on B; vote on C |
+| Expected result | At the end of the 10 seconds B shows *You didn't vote this time*; the split counts only C |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-005 — No leaderboard; skipping ahead
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A reveal is on screen |
+| Steps | Let one reveal run out; on the next one press **Enter** on A |
+| Expected result | There is never a leaderboard: after 6 s (or at once with Enter) the next question opens on every device |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-006 — Group results
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Play the 10 questions to the end |
+| Steps | Look at A, B and C |
+| Expected result | A: **Group results** — *Most alike: X & Y* (*Agreed on n of m questions*), *The group agreed most on* (the winning choice and its %), *The group was most divided on* (both choices with %), and *Every question* with its bars. B and C: the same plus *You*: *With the majority on k of n questions* and *Your best match*. Signed in on B: the Games tab lists the game as *Voted with friends · 10 questions* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-007 — Reconnect and background during a vote
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A question is open |
+| Steps | On B vote, then press Home for 5 s and come back; next question turn on airplane mode for 10 s, then off |
+| Expected result | Back in the app B shows the current phase; its vote still counts and is marked after a reconnect; while B is offline the room doesn't wait for it |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-TOO-008 — Reduced motion
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Android: Settings → Accessibility → Remove animations (or similar) on |
+| Steps | Play one question |
+| Expected result | The bars appear at their final width without growing; everything else is the same |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | Optional |
+
+## Phase 6 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date | |
+| Overall | NOT RUN |
+| Open issues | Phase 5 gate (deferred) runs in the same session |
+
 ## Planned test IDs (later phases)
 
-MT-TOO-001 This or That · MT-WOR-001 Would You Rather ·
+MT-WOR-001 Would You Rather ·
 MT-MOST-001 Most Likely To · MT-WKM-001 Who Knows Me Better · MT-COUPLE-001 Couple Match ·
 MT-CREATE-001 Create quiz · MT-DISCOVER-001 Discover public quiz

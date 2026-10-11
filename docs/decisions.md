@@ -465,3 +465,22 @@ after 12 hours.
 **Consequences.** No host transfer or grace timer is needed for a game to finish. A host who
 vanishes in the lobby keeps the room open until the players leave or it expires — acceptable
 for now; transfer can be added when hosts have more powers than starting and skipping.
+
+## ADR-0037 — Opinion games: engines say whether they score; reveals show who chose what
+
+**Context (Phase 6).** This or That has no right answers. The master plan asks for
+percentages, player counts and "player distribution", and for one game-mode architecture
+instead of separate implementations.
+
+**Decision.** Engines declare `scored`. The `OpinionEngine` accepts any option, scores 0 and
+reveals no correct option; This or That uses it (Would You Rather will too). Unscored modes skip
+the leaderboard phase and have no standings. Every reveal carries whole percentages adding up
+to 100; opinion reveals also list each option's voters and the majority option, because seeing
+who chose what is the game. At the end, opinion games report group results (each split, most
+united/divided question, the most alike pair) and each player's own numbers instead of a
+ranking. Clients pick layouts from `scored` and `question.type`.
+
+**Consequences.** New opinion modes reuse the same cycle, payloads and screens; votes are
+visible to the room after each question (players should know this — the lobby could say so
+later); per-player agreement is computed at the end from the stored answers (cheap for ≤ 20
+players × 50 questions).
