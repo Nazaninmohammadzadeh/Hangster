@@ -1,11 +1,13 @@
 /**
  * Live room connection (`/ws/games/<id>/`, docs/realtime-protocol.md) — the browser twin
  * of the mobile client: auth in the first message, every `game.state_sync` is the whole
- * state, reconnect with backoff, a ping every 20 s replaces dead connections, close codes
- * 4401/4403/4404/4410 are final.
+ * state, reconnect with backoff, a ping every 20 s keeps the player online and replaces dead
+ * connections (pongs also calibrate the server clock), close codes 4401/4403/4404/4410 are
+ * final.
  */
 
 import type { RoomState } from '@/lib/games';
+import { serverClock } from '@/lib/server-clock';
 
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -28,6 +30,7 @@ export function connectGameSocket({ url, token, onState, onStatus, onFinalClose 
   let heartbeatTimer: number | undefined;
   let pongTimer: number | undefined;
   let pings = 0;
+  let pingSentAt = 0;
 
   const stopHeartbeat = () => {
     window.clearInterval(heartbeatTimer);
@@ -53,14 +56,21 @@ export function connectGameSocket({ url, token, onState, onStatus, onFinalClose 
         failures = 0;
         onStatus('open');
         onState(message.payload as RoomState);
-        heartbeatTimer ??= window.setInterval(() => {
-          pings += 1;
-          current.send(JSON.stringify({ type: 'game.ping', request_id: `ping-${pings}` }));
-          pongTimer ??= window.setTimeout(() => current.close(), 10_000);
-        }, 20_000);
+        if (heartbeatTimer === undefined) {
+          const ping = () => {
+            pings += 1;
+            pingSentAt = Date.now();
+            current.send(JSON.stringify({ type: 'game.ping', request_id: `ping-${pings}` }));
+            pongTimer ??= window.setTimeout(() => current.close(), 10_000);
+          };
+          ping(); // right away: the pong calibrates the server clock for the countdowns
+          heartbeatTimer = window.setInterval(ping, 20_000);
+        }
       } else if (message.type === 'game.pong') {
         window.clearTimeout(pongTimer);
         pongTimer = undefined;
+        const serverTime = (message.payload as { server_time?: string } | undefined)?.server_time;
+        if (serverTime) serverClock.observe(serverTime, pingSentAt, Date.now());
       }
     };
     current.onclose = (event) => {

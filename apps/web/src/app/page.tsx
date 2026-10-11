@@ -20,11 +20,18 @@ export default async function HomePage() {
           </h1>
           <p className="text-muted max-w-xl text-lg">{t('lede')}</p>
           <p className="text-muted">{t('foundationNote')}</p>
-          <Link
-            href="/join"
-            className="bg-primary text-on-primary focus-visible:outline-primary self-start rounded-full px-6 py-3 font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
-            {t('joinCta')}
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/join"
+              className="bg-primary text-on-primary focus-visible:outline-primary rounded-full px-6 py-3 font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
+              {t('joinCta')}
+            </Link>
+            <Link
+              href="/host"
+              className="border-border focus-visible:outline-primary rounded-full border-2 px-6 py-3 font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
+              {t('hostCta')}
+            </Link>
+          </div>
         </section>
 
         {SHOW_DIAGNOSTICS ? (

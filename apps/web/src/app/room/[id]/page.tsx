@@ -16,7 +16,8 @@ export default async function RoomPage({ params }: PageProps<'/room/[id]'>) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pt-6 pb-16">
+      {/* Wide enough for a shared screen; player views keep a phone-sized column. */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 pt-6 pb-16">
         <RoomView gameId={id} />
       </main>
     </div>

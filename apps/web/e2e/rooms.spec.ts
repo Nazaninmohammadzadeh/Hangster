@@ -1,84 +1,22 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-const GAME_ID = '8f9c2c1e-0000-4000-8000-000000000001';
-const now = () => new Date().toISOString();
+import {
+  AVATARS,
+  fulfill,
+  GAME_ID,
+  json,
+  mockRoomSocket,
+  players,
+  roomState,
+} from './game-fixtures';
 
-const players = [
-  {
-    id: 'p1',
-    nickname: 'Naz',
-    avatar: { key: 'owl', emoji: '🦉', color: '#78716C' },
-    is_host: true,
-    online: true,
-  },
-  {
-    id: 'p2',
-    nickname: 'Ali',
-    avatar: { key: 'fox', emoji: '🦊', color: '#F97316' },
-    is_host: false,
-    online: true,
-  },
-];
-
-function roomState(overrides: Record<string, unknown> = {}) {
-  return {
-    id: GAME_ID,
-    kind: 'live',
-    state: 'lobby',
-    seq: 3,
-    quiz: {
-      slug: 'world-capitals',
-      title: 'World Capitals',
-      cover: { emoji: '🗺️', color: '#0EA5E9' },
-    },
-    room: { code: '483921', max_players: 20, min_players: 2, countdown_ends_at: null },
-    players,
-    me: { id: 'p2', is_host: false, left: false },
-    server_time: now(),
-    ...overrides,
-  };
-}
-
-const json = (body: unknown, status = 200) => ({
-  status,
-  contentType: 'application/json',
-  headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-  body: JSON.stringify(body),
-});
-
-/** Mocks avatars, join and the room socket; returns the server side of the socket. */
+/** Mocks avatars, join and the room socket; returns a function that pushes states. */
 async function mockRooms(page: Page, join: { status: number; body: unknown }) {
   await page.route('**/api/profiles/avatars/', (route) =>
-    route.fulfill(json(players.map((p) => p.avatar))),
+    route.fulfill(json(Object.values(AVATARS))),
   );
-  await page.route('**/api/games/join/', async (route) => {
-    if (route.request().method() === 'OPTIONS') {
-      await route.fulfill(json({}));
-      return;
-    }
-    await route.fulfill(json(join.body, join.status));
-  });
-  let server: WebSocketRoute | null = null;
-  await page.routeWebSocket(`**/ws/games/${GAME_ID}/`, (socket) => {
-    server = socket;
-    socket.onMessage((message) => {
-      const data = JSON.parse(String(message));
-      if (data.type === 'game.auth' && data.payload.token === 'tab-token') {
-        socket.send(
-          JSON.stringify({
-            v: 1,
-            type: 'game.state_sync',
-            ts: now(),
-            seq: 3,
-            payload: roomState(),
-          }),
-        );
-      } else if (data.type === 'game.auth') {
-        socket.close({ code: 4401 });
-      }
-    });
-  });
-  return { server: () => server };
+  await page.route('**/api/games/join/', (route) => fulfill(route, join.body, join.status));
+  return mockRoomSocket(page, 'tab-token', () => roomState());
 }
 
 test.describe('join a room from the browser', () => {
@@ -108,7 +46,7 @@ test.describe('join a room from the browser', () => {
   });
 
   test('joins, then follows the lobby live until the game starts', async ({ page }) => {
-    const rooms = await mockRooms(page, {
+    const push = await mockRooms(page, {
       status: 201,
       body: { player_token: 'tab-token', game: roomState() },
     });
@@ -125,42 +63,25 @@ test.describe('join a room from the browser', () => {
     await expect(page.getByText('Waiting for the host to start…')).toBeVisible();
 
     // Someone else joins: the server pushes the new state.
-    rooms.server()?.send(
-      JSON.stringify({
-        v: 1,
-        type: 'game.state_sync',
-        ts: now(),
+    push(
+      roomState({
         seq: 4,
-        payload: roomState({
-          seq: 4,
-          players: [...players, { ...players[1], id: 'p3', nickname: 'Sara', online: false }],
-        }),
+        players: [...players, { ...players[1], id: 'p3', nickname: 'Sara', online: false }],
       }),
     );
     await expect(page.getByTestId('room-player')).toHaveCount(3);
     await expect(page.getByTestId('room-player').nth(2)).toContainText('Offline');
 
     // The host starts: every device counts down to the same moment.
-    rooms.server()?.send(
-      JSON.stringify({
-        v: 1,
-        type: 'game.state_sync',
-        ts: now(),
+    push(
+      roomState({
         seq: 5,
-        payload: roomState({
-          seq: 5,
-          state: 'countdown',
-          room: {
-            code: '483921',
-            max_players: 20,
-            min_players: 2,
-            countdown_ends_at: new Date(Date.now() + 1_500).toISOString(),
-          },
-        }),
+        state: 'countdown',
+        phase_ends_at: new Date(Date.now() + 1_500).toISOString(),
       }),
     );
     await expect(page.getByText('Starting in')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'The game has started!' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Get ready…' })).toBeVisible({
       timeout: 5_000,
     });
   });
