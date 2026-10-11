@@ -163,6 +163,15 @@ state for the caller; everyone else gets it over the socket.
 | `leaderboard` | `standings [{ id, nickname, avatar, score, delta, rank }]` (`delta`: points of the last question; equal scores share a rank), `phase_ends_at` (5 s) |
 | `finished` | `standings`, `summary` (own answers; null for a screen host); the socket then closes with 4410 |
 
+`scored` (top level) is `false` for opinion modes (This or That, Phase 6). They differ as follows:
+
+| State | Opinion modes (`scored: false`) |
+| --- | --- |
+| `question_active` | `points: 0`; any option counts |
+| `question_ended` | `result.outcome: "voted"` (or `"timeout"`), no `correct_option`; `reveal.distribution[]` adds `voters [{id, nickname, avatar}]` — who chose what is the point of the game; `reveal.majority_option` (null on a tie). Every mode's distribution has `percent` (whole numbers adding up to 100) |
+| `leaderboard` | never — the reveal leads straight to the next question |
+| `finished` | no `standings`/`summary`; `group_results { questions [{number, text, options [{id, text, count, percent}], majority_option, selected_option}], most_united, most_divisive, best_pair {players, same, of} }` for everyone and `my_results { question_count, votes, with_majority, best_match {player, same, of} }` (null for a screen host) |
+
 ### Event registry
 
 | Type                  | Direction | Purpose / key payload fields                                          | Phase |

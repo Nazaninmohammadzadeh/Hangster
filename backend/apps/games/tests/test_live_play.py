@@ -6,53 +6,9 @@ from rest_framework.test import APIClient
 from apps.games import presence
 from apps.games.models import GameSession
 from apps.games.tests.conftest import option_id
+from apps.games.tests.live_helpers import HOST_URL, Seat, host, join
 
 pytestmark = pytest.mark.django_db
-
-HOST_URL = "/api/games/live/"
-JOIN_URL = "/api/games/join/"
-
-
-class Seat:
-    """A player's client in the room."""
-
-    def __init__(self, data: dict) -> None:
-        self.client = APIClient()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Player {data['player_token']}")
-        self.game_id = data["game"]["id"]
-        self.player_id = data["game"]["me"]["id"]
-
-    def state(self) -> dict:
-        return self.client.get(f"/api/games/{self.game_id}/").json()
-
-    def answer(self, number: int, *, correct: bool = True, option: str | None = None):
-        option = option or option_id(self.game_id, number, correct=correct)
-        return self.client.post(
-            f"/api/games/{self.game_id}/answers/",
-            {"question": number, "option": option},
-            format="json",
-        )
-
-    def skip(self, after: int, phase: str | None):
-        body = {"after": after} | ({"phase": phase} if phase else {})
-        return self.client.post(f"/api/games/{self.game_id}/next/", body, format="json")
-
-    def online(self) -> None:
-        """Connect a (pretend) socket: the player counts as present."""
-        presence.socket_opened(self.player_id, f"test.{self.player_id}")
-
-
-def host(quiz_slug: str = "capitals", **extra) -> Seat:
-    body = {"quiz": quiz_slug, "nickname": "Naz", "avatar": "owl"} | extra
-    response = APIClient().post(HOST_URL, body, format="json")
-    assert response.status_code == 201, response.json()
-    return Seat(response.json())
-
-
-def join(code: str, nickname: str) -> Seat:
-    response = APIClient().post(JOIN_URL, {"code": code, "nickname": nickname}, format="json")
-    assert response.status_code == 201, response.json()
-    return Seat(response.json())
 
 
 @pytest.fixture

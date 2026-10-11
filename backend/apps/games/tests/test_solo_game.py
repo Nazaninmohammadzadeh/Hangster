@@ -386,7 +386,7 @@ def test_history_lists_the_accounts_finished_games(user, session, quiz, clock):
     assert body["count"] == 1
     item = body["results"][0]
     assert item["id"] == finished["id"]
-    assert item["mode"] == "classic_quiz"
+    assert (item["mode"], item["kind"], item["scored"]) == ("classic_quiz", "solo", True)
     assert item["quiz"]["title"] == "World Capitals"
     assert (item["score"], item["correct_count"], item["question_count"]) == (3000, 3, 3)
     assert item["finished_at"] == "2026-10-03T12:00:00.000Z"

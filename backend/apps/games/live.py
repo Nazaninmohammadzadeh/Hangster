@@ -5,6 +5,9 @@ Live rooms in play (docs/game-engine.md → Live play): the question cycle after
     QUESTION_ENDED ─reveal 6 s→ LEADERBOARD ─5 s→ QUESTION_ACTIVE … ;
     after the reveal of the last question → FINISHED
 
+Modes without scores (This or That) have no leaderboard: the reveal leads straight to
+the next question.
+
 Every phase ends at a deadline stored with the session (`phase_ends_at`, or the open
 question's `ends_at` + answer grace). Correctness never depends on a timer firing:
 `advance_due` performs every transition whose deadline has passed and is called by each
@@ -24,6 +27,7 @@ from django.db import transaction
 from django.db.models import F
 
 from apps.core import clock
+from apps.games.engines import is_scored
 from apps.games.exceptions import NotAllowedInThisGame, NotAPlayer, NotHost
 from apps.games.models import GamePlayer, GameQuestion, GameSession
 from apps.games.presence import online_player_ids
@@ -148,13 +152,12 @@ def _step(session: GameSession, now: datetime, *, force: bool = False) -> bool:
         return False
     if not force and now < session.phase_ends_at:
         return False
-    if session.state == State.QUESTION_ENDED:
-        if session.current_number >= session.question_count:
-            _finish(session, now)
-        else:
-            session.state = State.LEADERBOARD
-            session.phase_ends_at = now + LEADERBOARD_TIME
-    else:  # countdown or leaderboard: the next question opens now, with its full time
+    if session.state == State.QUESTION_ENDED and session.current_number >= session.question_count:
+        _finish(session, now)
+    elif session.state == State.QUESTION_ENDED and is_scored(session.mode):
+        session.state = State.LEADERBOARD
+        session.phase_ends_at = now + LEADERBOARD_TIME
+    else:  # the next question opens now, with its full time
         session.current_number += 1
         session.state = State.QUESTION_ACTIVE
         session.phase_ends_at = None

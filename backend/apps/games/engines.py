@@ -1,11 +1,11 @@
 """
 Mode engines: what a game mode does with one question during play.
 
-The lifecycle, timing and persistence are shared (services.py). An engine only
-decides what players see while a question is open, whether an answer is valid
-and correct, how many points it earns and what is revealed afterwards. The
-classic engine serves classic quizzes and true/false; the social modes get
-their engines with live rooms (Phases 6 to 10).
+The lifecycle, timing and persistence are shared (services.py, live.py). An
+engine only decides what players see while a question is open, whether an answer
+is valid and correct, how many points it earns and what is revealed afterwards.
+The classic engine serves classic quizzes and true/false; the opinion engine
+serves This or That (Phase 6). Further social modes add theirs in their phases.
 """
 
 from typing import Any, Protocol
@@ -13,7 +13,7 @@ from uuid import UUID
 
 from apps.games.exceptions import InvalidOption
 from apps.quizzes.models import Question
-from apps.quizzes.modes import GameMode
+from apps.quizzes.modes import GameMode, rules_for
 
 Content = dict[str, Any]
 
@@ -43,6 +43,10 @@ def speed_points(base_points: int, elapsed_ms: int, time_limit_seconds: int) -> 
 
 
 class ModeEngine(Protocol):
+    #: Right/wrong answers and points: a leaderboard between questions and standings at the
+    #: end. Opinion modes have neither; they reveal who chose what and group statistics.
+    scored: bool
+
     def question_view(self, content: Content) -> Content:
         """What players see while the question is open (never the answer)."""
         ...
@@ -60,6 +64,8 @@ class ModeEngine(Protocol):
 
 class ClassicQuizEngine:
     """Multiple choice and true/false: one correct option, faster answers score more."""
+
+    scored = True
 
     def question_view(self, content: Content) -> Content:
         return {
@@ -89,11 +95,41 @@ class ClassicQuizEngine:
         return {"correct_option": correct, "explanation": content["explanation"]}
 
 
+class OpinionEngine:
+    """
+    Votes without a right answer (This or That): any option counts, nobody scores. After
+    each question everyone sees how the room split and who chose what.
+    """
+
+    scored = False
+
+    def question_view(self, content: Content) -> Content:
+        return ClassicQuizEngine().question_view(content) | {"points": 0}
+
+    def check_answer(self, content: Content, option_id: UUID) -> bool | None:
+        if any(option["id"] == str(option_id) for option in content["options"]):
+            return None
+        raise InvalidOption
+
+    def score(self, content: Content, is_correct: bool | None, elapsed_ms: int) -> int:
+        return 0
+
+    def reveal(self, content: Content) -> Content:
+        return {"correct_option": None, "explanation": content["explanation"]}
+
+
 ENGINES: dict[str, ModeEngine] = {
     GameMode.CLASSIC_QUIZ: ClassicQuizEngine(),
     GameMode.TRUE_FALSE: ClassicQuizEngine(),
+    GameMode.THIS_OR_THAT: OpinionEngine(),
 }
 
 
 def engine_for(mode: str) -> ModeEngine:
     return ENGINES[GameMode(mode)]
+
+
+def is_scored(mode: str) -> bool:
+    """Points and a leaderboard (also known for modes whose engine comes in a later phase)."""
+    engine = ENGINES.get(GameMode(mode))
+    return engine.scored if engine else not rules_for(mode).social

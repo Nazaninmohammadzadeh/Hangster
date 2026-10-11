@@ -3,8 +3,9 @@ Game state as clients see it. Correct answers and explanations appear only
 after a question has ended (`result`) or the game is over (`summary`).
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
+from itertools import combinations
 from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -13,7 +14,7 @@ from rest_framework import serializers
 from apps.accounts.avatars import AVATARS, get_avatar, random_avatar_key
 from apps.accounts.validators import clean_display_name
 from apps.core import clock
-from apps.games.engines import ModeEngine, engine_for
+from apps.games.engines import ModeEngine, engine_for, is_scored
 from apps.games.live import SKIPPABLE
 from apps.games.models import GamePlayer, GameQuestion, GameSession, PlayerAnswer
 from apps.games.presence import online_player_ids
@@ -94,6 +95,8 @@ def _iso(value: datetime | None) -> str | None:
 def _result(engine: ModeEngine, question: GameQuestion, answer: PlayerAnswer | None) -> dict:
     if answer is None:
         outcome = "timeout"
+    elif answer.is_correct is None:
+        outcome = "voted"  # opinion modes: no right or wrong
     elif answer.is_correct:
         outcome = "correct"
     else:
@@ -142,6 +145,98 @@ def _person(player: GamePlayer, online: set[UUID]) -> dict:
     }
 
 
+def _voter(player: GamePlayer) -> dict:
+    return {
+        "id": str(player.pk),
+        "nickname": player.display_name,
+        "avatar": get_avatar(player.avatar).as_dict(),
+    }
+
+
+def _group_results(session: GameSession, player: GamePlayer) -> tuple[dict, dict | None]:
+    """
+    The end of an opinion game: how the group voted on every question, its highlights, and
+    this player's own numbers (None for a screen host).
+    """
+    votes: dict[UUID, dict[UUID, str]] = defaultdict(dict)  # question → player → option
+    for question_id, player_id, option_id in PlayerAnswer.objects.filter(
+        question__session=session
+    ).values_list("question_id", "player_id", "option_id"):
+        votes[question_id][player_id] = str(option_id)
+
+    questions = []
+    for question in session.questions.all():
+        cast = votes[question.pk]
+        counts = Counter(cast.values())
+        options = question.content["options"]
+        shares = percentages([counts.get(option["id"], 0) for option in options])
+        questions.append(
+            {
+                "number": question.number,
+                "text": question.content["text"],
+                "options": [
+                    {
+                        "id": option["id"],
+                        "text": option["text"],
+                        "count": counts.get(option["id"], 0),
+                        "percent": share,
+                    }
+                    for option, share in zip(options, shares, strict=True)
+                ],
+                "majority_option": _majority(dict(counts)),
+                "selected_option": cast.get(player.pk),
+            }
+        )
+
+    voted = [item for item in questions if sum(o["count"] for o in item["options"]) >= 2]
+    top = {item["number"]: max(o["percent"] for o in item["options"]) for item in voted}
+    # Ties go to the earlier question.
+    most_united = max(voted, key=lambda item: (top[item["number"]], -item["number"]), default=None)
+    most_divisive = min(voted, key=lambda item: (top[item["number"]], item["number"]), default=None)
+
+    present = list(players_in(session))
+
+    def agreement(a: GamePlayer, b: GamePlayer) -> tuple[int, int]:
+        both = [cast for cast in votes.values() if a.pk in cast and b.pk in cast]
+        return sum(cast[a.pk] == cast[b.pk] for cast in both), len(both)
+
+    def closest(pairs) -> tuple[GamePlayer, GamePlayer, int, int] | None:
+        """The pair that agreed most often (share, then count; the earlier pair on a tie)."""
+        rated = [(a, b, *agreement(a, b)) for a, b in pairs]
+        rated = [entry for entry in rated if entry[3]]  # voted on at least one question together
+        return max(rated, key=lambda entry: (entry[2] / entry[3], entry[2]), default=None)
+
+    pair = closest(combinations(present, 2))
+    best_pair = (
+        {"players": [_voter(pair[0]), _voter(pair[1])], "same": pair[2], "of": pair[3]}
+        if pair
+        else None
+    )
+
+    group = {
+        "questions": questions,
+        "most_united": most_united["number"] if most_united else None,
+        "most_divisive": most_divisive["number"] if most_divisive else None,
+        "best_pair": best_pair,
+    }
+    if not player.plays:
+        return group, None
+
+    match = closest((player, other) for other in present if other.pk != player.pk)
+    best_match = {"player": _voter(match[1]), "same": match[2], "of": match[3]} if match else None
+    mine = {
+        "question_count": session.question_count,
+        "votes": sum(1 for item in questions if item["selected_option"]),
+        "with_majority": sum(
+            1
+            for item in questions
+            if item["selected_option"] and item["selected_option"] == item["majority_option"]
+        ),
+        "best_match": best_match,
+    }
+    return group, mine
+
+
 def _room(session: GameSession, online: set[UUID]) -> dict | None:
     if not session.is_live:
         return None
@@ -160,15 +255,51 @@ def _players(session: GameSession, online: set[UUID]) -> list[dict]:
     return [_person(player, online) for player in players_in(session)]
 
 
-def _reveal(engine: ModeEngine, question: GameQuestion, answers: list[PlayerAnswer]) -> dict:
+def percentages(counts: list[int]) -> list[int]:
+    """Whole percentages that add up to 100 (largest remainder), all 0 without votes."""
+    total = sum(counts)
+    if not total:
+        return [0] * len(counts)
+    exact = [count * 100 / total for count in counts]
+    rounded = [int(value) for value in exact]
+    by_remainder = sorted(range(len(counts)), key=lambda i: exact[i] - rounded[i], reverse=True)
+    for index in by_remainder[: 100 - sum(rounded)]:
+        rounded[index] += 1
+    return rounded
+
+
+def _majority(counts: dict[str, int]) -> str | None:
+    """The option with strictly the most votes (None for a tie or no votes)."""
+    ranked = sorted(counts.items(), key=lambda item: item[1], reverse=True)
+    if not ranked or ranked[0][1] == 0 or (len(ranked) > 1 and ranked[1][1] == ranked[0][1]):
+        return None
+    return ranked[0][0]
+
+
+def _reveal(
+    engine: ModeEngine, session: GameSession, question: GameQuestion, answers: list[PlayerAnswer]
+) -> dict:
     """What everyone sees once a live question ended: the answer and how the room answered."""
-    counts = Counter(answer.option_id for answer in answers)
+    counts = Counter(str(answer.option_id) for answer in answers)
+    option_ids = [option["id"] for option in question.content["options"]]
+    shares = percentages([counts.get(option_id, 0) for option_id in option_ids])
+    distribution = [
+        {"option_id": option_id, "count": counts.get(option_id, 0), "percent": share}
+        for option_id, share in zip(option_ids, shares, strict=True)
+    ]
+    if not engine.scored:
+        # Opinion games are about who chose what: that is the reveal.
+        people = {player.pk: player for player in session.players.all()}
+        for item in distribution:
+            item["voters"] = [
+                _voter(people[answer.player_id])
+                for answer in answers
+                if str(answer.option_id) == item["option_id"]
+            ]
     return {
         **engine.reveal(question.content),
-        "distribution": [
-            {"option_id": option["id"], "count": counts.get(UUID(option["id"]), 0)}
-            for option in question.content["options"]
-        ],
+        "distribution": distribution,
+        "majority_option": None if engine.scored else _majority(dict(counts)),
     }
 
 
@@ -217,10 +348,13 @@ def _question(
 
 def game_state(session: GameSession, player: GamePlayer) -> dict:
     online = online_player_ids(session.pk) if session.is_live else set()
+    scored = is_scored(session.mode)
     data = {
         "id": str(session.id),
         "kind": session.kind,
         "mode": session.mode,
+        # False for opinion modes: no points, no leaderboard; group results at the end.
+        "scored": scored,
         "state": session.state,
         "seq": session.seq,
         "quiz": session.quiz_info,
@@ -239,6 +373,8 @@ def game_state(session: GameSession, player: GamePlayer) -> dict:
         "reveal": None,
         "standings": None,
         "summary": None,
+        "group_results": None,
+        "my_results": None,
         # Live rooms only (null / empty for solo games).
         "room": _room(session, online),
         "players": _players(session, online),
@@ -261,7 +397,11 @@ def game_state(session: GameSession, player: GamePlayer) -> dict:
             if player.plays:
                 data["result"] = _result(engine, question, mine)
             if session.is_live:
-                data["reveal"] = _reveal(engine, question, answers)
+                data["reveal"] = _reveal(engine, session, question, answers)
+    if not scored:
+        if session.state == State.FINISHED:
+            data["group_results"], data["my_results"] = _group_results(session, player)
+        return data
     if session.is_live and session.state in (State.LEADERBOARD, State.FINISHED):
         data["standings"] = _standings(session)
     if session.state == State.FINISHED and player.plays:
@@ -276,11 +416,27 @@ class GameHistoryItemSerializer(serializers.ModelSerializer):
     mode = serializers.CharField(source="session.mode")
     quiz = serializers.JSONField(source="session.quiz_info")
     question_count = serializers.IntegerField(source="session.question_count")
+    kind = serializers.CharField(source="session.kind")
+    #: False for opinion games: their score and correct count mean nothing.
+    scored = serializers.SerializerMethodField()
     finished_at = serializers.SerializerMethodField()
 
     class Meta:
         model = GamePlayer
-        fields = ["id", "mode", "quiz", "score", "correct_count", "question_count", "finished_at"]
+        fields = [
+            "id",
+            "mode",
+            "kind",
+            "quiz",
+            "scored",
+            "score",
+            "correct_count",
+            "question_count",
+            "finished_at",
+        ]
+
+    def get_scored(self, player: GamePlayer) -> bool:
+        return is_scored(player.session.mode)
 
     def get_finished_at(self, player: GamePlayer) -> str | None:
         return _iso(player.session.finished_at)
