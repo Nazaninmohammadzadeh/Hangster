@@ -1,8 +1,10 @@
 import '@/i18n';
 
-import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 
+import { gameKeys } from '@/hooks/use-game';
 import { useLiveGameSocket } from '@/hooks/use-live-game';
+import { NetworkError } from '@/lib/api/client';
 import { gamesApi, type GameState } from '@/lib/api/games';
 import {
   GUEST,
@@ -68,6 +70,27 @@ describe('Live play', () => {
     expect(await screen.findByText('Answer locked in. Waiting for the others…')).toBeOnTheScreen();
     expect(screen.getByText('1 of 2 answered')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'A: Tokyo' })).toBeDisabled();
+  });
+
+  it('never shows an answer that did not reach the server as counted', async () => {
+    const question = liveQuestion(1);
+    api.state.mockResolvedValue(question);
+    api.answer.mockRejectedValue(new NetworkError('offline'));
+    const user = userEvent.setup();
+    const { queryClient } = await renderWithQuery(<PlayScreen id="room1" />);
+
+    await user.press(await screen.findByRole('button', { name: 'B: Kyoto' }));
+    expect(await screen.findByText("Couldn't send your answer.")).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+
+    // Back online after the deadline: the server's result is what counts.
+    await act(async () => {
+      queryClient.setQueryData(gameKeys.detail('room1'), liveReveal(question, null, 0));
+    });
+
+    expect(await screen.findByText("Time's up!")).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Kyoto, your answer/ })).not.toBeOnTheScreen();
   });
 
   it('keeps a choice the server remembers after a reconnect', async () => {

@@ -50,8 +50,9 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
     gamesApi.answer(game.id, credential, question.number, option),
   );
 
-  // After a reconnect the server remembers the choice even if this screen doesn't.
-  const choice = picked ?? question.selected_option;
+  // After a reconnect the server remembers the choice even if this screen doesn't; once the
+  // question is over only the answer the server counted is shown (a failed send never is).
+  const choice = isOpen ? (picked ?? question.selected_option) : question.selected_option;
   const timeUp = isOpen && remaining <= 0 && !answer.isPending;
   const sendFailed = answer.isError && !isStale(answer.error);
   const locked =
@@ -109,7 +110,7 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
         onPick={pick}
       />
 
-      {sendFailed && choice ? (
+      {sendFailed && choice && isOpen ? (
         <View style={styles.block}>
           <Notice tone="error" message={t('play.sendFailed')} />
           <Button label={t('common.retry')} variant="secondary" onPress={() => pick(choice)} />

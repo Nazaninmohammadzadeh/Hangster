@@ -33,7 +33,8 @@ export function PlayerQuestion({ state, token, onState }: Props) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const choice = picked ?? question.selected_option;
+  // Once the question is over only the answer the server counted is shown.
+  const choice = isOpen ? (picked ?? question.selected_option) : question.selected_option;
   const timeUp = isOpen && remaining <= 0 && !sending;
   const locked = !isOpen || timeUp || sending || (choice !== null && !failed);
 
@@ -120,7 +121,7 @@ export function PlayerQuestion({ state, token, onState }: Props) {
         })}
       </ul>
 
-      {failed && choice ? (
+      {failed && choice && isOpen ? (
         <div className="flex flex-col gap-2">
           <p role="alert" className="border-danger rounded-xl border-2 px-4 py-3 text-sm font-bold">
             ✕ {t('sendFailed')}
