@@ -902,9 +902,9 @@ clock.
 
 | Field | Value |
 | --- | --- |
-| Tested by / date | |
-| Overall | NOT RUN |
-| Open issues | |
+| Tested by / date | — (agent: automated suites and real-stack checks, 2026-10-11) |
+| Overall | DEFERRED — the product owner continued without testing ("tamam devam et", 2026-10-11; the server shows no rooms played after the report). Run together with the Phase 6 gate (same devices); `phase-5/live-quiz` stays unmerged until then |
+| Open issues | All MT-GAME tests NOT RUN |
 
 ## Planned test IDs (later phases)
 
