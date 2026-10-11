@@ -369,9 +369,9 @@
     "mostUnited": "The group agreed most on",
     "mostDivisive": "The group was most divided on",
     "bestPair": "Most alike: {{a}} & {{b}}",
-    "agreed": "Agreed {{same}} of {{of}} times",
+    "agreed": "Agreed on {{same}} of {{of}} questions",
     "yourResults": "You",
-    "withMajorityCount": "With the majority {{count}} of {{total}} times",
+    "withMajorityCount": "With the majority on {{count}} of {{total}} questions",
     "bestMatch": "Your best match: {{name}} ({{same}} of {{of}})",
     "allQuestions": "Every question",
     "nextIn": "Next question in {{seconds}} s"

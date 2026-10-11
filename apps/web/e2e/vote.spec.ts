@@ -113,7 +113,7 @@ test.describe('This or That in the browser', () => {
       ),
     );
     await expect(page.getByRole('heading', { name: 'Group results' })).toBeVisible();
-    await expect(page.getByText('With the majority 1 of 2 times')).toBeVisible();
+    await expect(page.getByText('With the majority on 1 of 2 questions')).toBeVisible();
     await expect(page.getByText('Your best match: Naz (1 of 2)')).toBeVisible();
     await expect(page.getByText('Most alike: Naz & Ali')).toBeVisible();
     await expect(page.getByLabel('Tea: 33%, 1 vote')).toBeVisible();
@@ -147,6 +147,7 @@ test.describe('This or That in the browser', () => {
     push(groupFinished(screenMe, null));
     await expect(page.getByRole('heading', { name: 'Group results' })).toBeVisible();
     await expect(page.getByText('The group was most divided on')).toBeVisible();
+    await expect(page.getByText('Coffee 67% · Tea 33%')).toBeVisible();
     await expect(page.getByText('With the majority', { exact: false })).toHaveCount(0);
   });
 });

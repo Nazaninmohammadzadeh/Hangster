@@ -246,10 +246,10 @@ export function GroupResultsView({ game, onDone }: { game: GameState; onDone: ()
       ) : null}
 
       {united ? (
-        <Highlight label={t('vote.mostUnited')} text={united.text} option={top(united)} />
+        <Highlight label={t('vote.mostUnited')} text={united.text} options={[top(united)]} />
       ) : null}
       {divided && divided.number !== united?.number ? (
-        <Highlight label={t('vote.mostDivisive')} text={divided.text} option={top(divided)} />
+        <Highlight label={t('vote.mostDivisive')} text={divided.text} options={divided.options} />
       ) : null}
 
       <View style={styles.block}>
@@ -301,11 +301,12 @@ export function GroupResultsView({ game, onDone }: { game: GameState; onDone: ()
 function Highlight({
   label,
   text,
-  option,
+  options,
 }: {
   label: string;
   text: string;
-  option: { text: string; percent: number };
+  /** The winning choice (most united) or every choice (most divided). */
+  options: { text: string; percent: number }[];
 }) {
   const theme = useTheme();
   return (
@@ -315,7 +316,7 @@ function Highlight({
       </ThemedText>
       <ThemedText type="defaultBold">{text}</ThemedText>
       <ThemedText>
-        {option.text} · {option.percent}%
+        {options.map((option) => `${option.text} ${option.percent}%`).join(' · ')}
       </ThemedText>
     </View>
   );

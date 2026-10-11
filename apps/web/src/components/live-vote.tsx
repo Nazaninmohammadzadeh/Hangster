@@ -237,7 +237,7 @@ export function GroupResultsView({
             <p className="text-muted text-sm font-bold">{t('mostUnited')}</p>
             <p className="font-extrabold">{united.text}</p>
             <p>
-              {top(united).text} · {top(united).percent}%
+              {top(united).text} {top(united).percent}%
             </p>
           </section>
         ) : null}
@@ -246,7 +246,7 @@ export function GroupResultsView({
             <p className="text-muted text-sm font-bold">{t('mostDivisive')}</p>
             <p className="font-extrabold">{divided.text}</p>
             <p>
-              {top(divided).text} · {top(divided).percent}%
+              {divided.options.map((option) => `${option.text} ${option.percent}%`).join(' · ')}
             </p>
           </section>
         ) : null}

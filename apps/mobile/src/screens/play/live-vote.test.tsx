@@ -144,11 +144,12 @@ describe('This or That', () => {
     await renderWithQuery(<PlayScreen id="room1" />);
 
     expect(await screen.findByRole('header', { name: 'Group results' })).toBeOnTheScreen();
-    expect(screen.getByText('With the majority 1 of 2 times')).toBeOnTheScreen();
+    expect(screen.getByText('With the majority on 1 of 2 questions')).toBeOnTheScreen();
     expect(screen.getByText('Your best match: Ali (2 of 2)')).toBeOnTheScreen();
     expect(screen.getByText('Most alike: Naz & Ali')).toBeOnTheScreen();
     expect(screen.getByText('The group agreed most on')).toBeOnTheScreen();
-    expect(screen.getByText('Pizza · 100%')).toBeOnTheScreen();
+    expect(screen.getByText('Pizza 100%')).toBeOnTheScreen();
+    expect(screen.getByText('Coffee 67% · Tea 33%')).toBeOnTheScreen();
     expect(screen.getByText('The group was most divided on')).toBeOnTheScreen();
     expect(screen.getByLabelText('Tea: 33%, 1 vote')).toBeOnTheScreen();
     expect(screen.queryByRole('header', { name: 'Final results' })).not.toBeOnTheScreen();
