@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
 import { Distribution, LETTERS, MoveOn, Standings, TimerBar } from '@/components/live-play';
+import { ChoiceBoard, GroupResultsView, VoteSplit } from '@/components/live-vote';
 import type { SocketStatus } from '@/lib/game-socket';
 import { gamesApi, roomTokens, type RoomState, type SkippablePhase } from '@/lib/games';
 import { useCountdown } from '@/lib/use-countdown';
@@ -98,10 +99,16 @@ export function HostScreen({ state, token, status, onState }: Props) {
     return (
       <div className="flex flex-col gap-8">
         <Title state={state} />
-        <h2 className="text-center text-5xl font-extrabold">{tLive('finalResults')}</h2>
-        <div className="mx-auto w-full max-w-3xl">
-          <Standings standings={state.standings ?? []} large />
-        </div>
+        {state.scored ? (
+          <>
+            <h2 className="text-center text-5xl font-extrabold">{tLive('finalResults')}</h2>
+            <div className="mx-auto w-full max-w-3xl">
+              <Standings standings={state.standings ?? []} large />
+            </div>
+          </>
+        ) : (
+          <GroupResultsView state={state} large />
+        )}
         <Link
           href="/host"
           className="bg-primary text-on-primary self-center rounded-full px-8 py-4 text-xl font-bold">
@@ -264,6 +271,7 @@ function BigCountdown({ endsAt }: { endsAt: string | null }) {
 function Question({ state, token, onState }: Omit<Props, 'status'>) {
   const t = useTranslations('screen');
   const tLive = useTranslations('live');
+  const tVote = useTranslations('vote');
   const question = state.question!;
   const isOpen = state.state === 'question_active';
   const remaining = useCountdown(isOpen ? question.ends_at : null);
@@ -284,12 +292,23 @@ function Question({ state, token, onState }: Omit<Props, 'status'>) {
       ) : null}
       {reveal ? (
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-          <Distribution question={question} reveal={reveal} large />
+          {state.scored ? (
+            <Distribution question={question} reveal={reveal} large />
+          ) : (
+            <VoteSplit options={question.options} reveal={reveal} large />
+          )}
           {reveal.explanation ? (
             <p className="text-muted text-center text-xl">{reveal.explanation}</p>
           ) : null}
           <MoveOn state={state} token={token} onState={onState} large />
         </div>
+      ) : !state.scored ? (
+        <>
+          <ChoiceBoard options={question.options} />
+          <p className="text-center text-3xl font-extrabold" aria-live="polite">
+            {tVote('votes', { count: question.answered_count, total: question.player_count })}
+          </p>
+        </>
       ) : (
         <>
           <ul className="grid gap-4 md:grid-cols-2">

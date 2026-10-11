@@ -38,17 +38,45 @@ export type GameQuestion = {
 };
 
 export type QuestionResult = {
-  outcome: 'correct' | 'wrong' | 'timeout';
+  /** `voted`: an opinion game (no right answer). */
+  outcome: 'correct' | 'wrong' | 'timeout' | 'voted';
   selected_option: string | null;
-  correct_option: string;
+  /** Null in opinion games. */
+  correct_option: string | null;
   points: number;
   explanation: string;
 };
 
+export type Voter = { id: string; nickname: string; avatar: Avatar };
+
 export type Reveal = {
-  correct_option: string;
+  /** Null in opinion games. */
+  correct_option: string | null;
   explanation: string;
-  distribution: { option_id: string; count: number }[];
+  /** `percent` adds up to 100; `voters` only in opinion games. */
+  distribution: { option_id: string; count: number; percent: number; voters?: Voter[] }[];
+  /** Opinion games: the option most chose (null on a tie). */
+  majority_option: string | null;
+};
+
+export type GroupResults = {
+  questions: {
+    number: number;
+    text: string;
+    options: { id: string; text: string; count: number; percent: number }[];
+    majority_option: string | null;
+    selected_option: string | null;
+  }[];
+  most_united: number | null;
+  most_divisive: number | null;
+  best_pair: { players: Voter[]; same: number; of: number } | null;
+};
+
+export type MyResults = {
+  question_count: number;
+  votes: number;
+  with_majority: number;
+  best_match: { player: Voter; same: number; of: number } | null;
 };
 
 export type Standing = {
@@ -65,6 +93,8 @@ export type SkippablePhase = 'question_ended' | 'leaderboard';
 export type RoomState = {
   id: string;
   kind: 'solo' | 'live';
+  /** False for opinion games: no points, no leaderboard, group results at the end. */
+  scored: boolean;
   state: string;
   seq: number;
   quiz: { slug: string; title: string; cover: { emoji: string; color: string } };
@@ -79,6 +109,8 @@ export type RoomState = {
   reveal: Reveal | null;
   standings: Standing[] | null;
   summary: { score: number; correct_count: number; question_count: number } | null;
+  group_results: GroupResults | null;
+  my_results: MyResults | null;
   room: {
     code: string;
     max_players: number;

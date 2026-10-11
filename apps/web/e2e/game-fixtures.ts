@@ -42,6 +42,7 @@ export function roomState(overrides: Record<string, unknown> = {}): StateFixture
   return {
     id: GAME_ID,
     kind: 'live',
+    scored: true,
     state: 'lobby',
     seq: 3,
     quiz: {
@@ -59,6 +60,8 @@ export function roomState(overrides: Record<string, unknown> = {}): StateFixture
     reveal: null,
     standings: null,
     summary: null,
+    group_results: null,
+    my_results: null,
     room: {
       code: '483921',
       max_players: 20,
@@ -121,11 +124,12 @@ export function revealState(
       correct_option: 'o1',
       explanation: 'Tokyo has been the capital since 1868.',
       distribution: [
-        { option_id: 'o1', count: 1 },
-        { option_id: 'o2', count: 1 },
-        { option_id: 'o3', count: 0 },
-        { option_id: 'o4', count: 0 },
+        { option_id: 'o1', count: 1, percent: 50 },
+        { option_id: 'o2', count: 1, percent: 50 },
+        { option_id: 'o3', count: 0, percent: 0 },
+        { option_id: 'o4', count: 0, percent: 0 },
       ],
+      majority_option: null,
     },
     ...overrides,
   };
@@ -192,4 +196,73 @@ export async function mockRoomSocket(page: Page, token: string, first: () => unk
       }),
     );
   return push;
+}
+
+const CHOICES = [
+  { id: 'c1', text: 'Pizza' },
+  { id: 'c2', text: 'Burger' },
+];
+
+/** This or That: question `number`, open for 10 s, seen by Ali. */
+export function voteState(number: number, overrides: Record<string, unknown> = {}): StateFixture {
+  const base = questionState(number);
+  return {
+    ...base,
+    mode: 'this_or_that',
+    scored: false,
+    question: {
+      ...base.question!,
+      type: 'this_or_that',
+      text: 'Pizza or burger?',
+      points: 0,
+      time_limit_seconds: 10,
+      options: CHOICES,
+      ends_at: inMs(10_000),
+      player_count: 3,
+    },
+    ...overrides,
+  };
+}
+
+export function voteRevealState(
+  selected: string | null,
+  majority: string | null = 'c1',
+): StateFixture {
+  const base = voteState(1);
+  return {
+    ...base,
+    state: 'question_ended',
+    seq: base.seq + 2,
+    phase_ends_at: inMs(6_000),
+    question: { ...base.question!, selected_option: selected, answered_count: 3 },
+    result: {
+      outcome: selected ? 'voted' : 'timeout',
+      selected_option: selected,
+      correct_option: null,
+      points: 0,
+      explanation: '',
+    },
+    reveal: {
+      correct_option: null,
+      explanation: '',
+      majority_option: majority,
+      distribution: [
+        {
+          option_id: 'c1',
+          count: 2,
+          percent: 67,
+          voters: [
+            { id: 'p1', nickname: 'Naz', avatar: AVATARS.owl },
+            { id: 'p2', nickname: 'Ali', avatar: AVATARS.fox },
+          ],
+        },
+        {
+          option_id: 'c2',
+          count: 1,
+          percent: 33,
+          voters: [{ id: 'p3', nickname: 'Sara', avatar: AVATARS.fox }],
+        },
+      ],
+    },
+  };
 }

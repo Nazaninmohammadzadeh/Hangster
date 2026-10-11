@@ -3,6 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
+import { ChoiceCards, VoteSplit } from '@/components/live-vote';
+
 import {
   gamesApi,
   type ApiError,
@@ -26,6 +28,7 @@ type Props = { state: RoomState; token: string; onState: (state: RoomState) => v
 /** A question for a player in the browser: answer once, then the reveal. */
 export function PlayerQuestion({ state, token, onState }: Props) {
   const t = useTranslations('live');
+  const tVote = useTranslations('vote');
   const question = state.question!;
   const isOpen = state.state === 'question_active';
   const remaining = useCountdown(isOpen ? question.ends_at : null);
@@ -77,7 +80,15 @@ export function PlayerQuestion({ state, token, onState }: Props) {
     <div className="flex flex-col gap-5">
       {isOpen ? <TimerBar remaining={remaining} limit={question.time_limit_seconds} /> : null}
       <h2 className="text-2xl font-extrabold text-balance">{question.text}</h2>
-      <ul className="flex flex-col gap-2">
+      {!state.scored && !reveal ? (
+        <ChoiceCards
+          options={question.options}
+          picked={choice}
+          locked={locked}
+          onPick={(optionId) => void pick(optionId)}
+        />
+      ) : null}
+      <ul className={`flex flex-col gap-2 ${state.scored ? '' : 'hidden'}`}>
         {question.options.map((option, index) => {
           const letter = LETTERS[index] ?? String(index + 1);
           const isPicked = option.id === choice;
@@ -140,21 +151,26 @@ export function PlayerQuestion({ state, token, onState }: Props) {
           {timeUp ? (
             <p>{t('waitingForResults')}</p>
           ) : choice !== null && !failed && !sending ? (
-            <p>{t('locked')}</p>
+            <p>{state.scored ? t('locked') : tVote('voted')}</p>
           ) : null}
           <p className="text-sm font-bold">
-            {t('answered', { count: question.answered_count, total: question.player_count })}
+            {state.scored
+              ? t('answered', { count: question.answered_count, total: question.player_count })
+              : tVote('votes', { count: question.answered_count, total: question.player_count })}
           </p>
         </div>
       ) : null}
 
-      {reveal ? (
+      {reveal && state.scored ? (
         <>
           {result ? <ResultBanner question={question} result={result} /> : null}
           <Distribution question={question} reveal={reveal} />
-          <MoveOn state={state} token={token} onState={onState} />
         </>
       ) : null}
+      {reveal && !state.scored ? (
+        <VoteSplit options={question.options} reveal={reveal} selected={question.selected_option} />
+      ) : null}
+      {reveal ? <MoveOn state={state} token={token} onState={onState} /> : null}
     </div>
   );
 }
@@ -195,6 +211,7 @@ function ResultBanner({
     correct: { symbol: '✅', title: t('correct'), border: 'border-success' },
     wrong: { symbol: '❌', title: t('wrong'), border: 'border-danger' },
     timeout: { symbol: '⏰', title: t('timeUp'), border: 'border-warning' },
+    voted: { symbol: '🗳️', title: t('voted'), border: 'border-primary' },
   }[result.outcome];
   return (
     <div role="status" className={`flex flex-col gap-1 rounded-2xl border-2 p-4 ${look.border}`}>
@@ -269,8 +286,9 @@ export function MoveOn({ state, token, onState, large = false }: Props & { large
   const phase: SkippablePhase = state.state === 'leaderboard' ? 'leaderboard' : 'question_ended';
   const last = state.question_number >= state.question_count;
   const seconds = Math.ceil(remaining / 1000);
+  // Without scores there is no leaderboard: the reveal leads to the next question.
   const [waitKey, buttonKey] =
-    phase === 'leaderboard'
+    phase === 'leaderboard' || (!last && !state.scored)
       ? (['nextQuestionIn', 'nextQuestion'] as const)
       : last
         ? (['finalResultsIn', 'seeFinalResults'] as const)

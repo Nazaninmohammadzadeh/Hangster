@@ -171,6 +171,26 @@
     "yourScore": "{score} points · {correct} of {count} correct",
     "points": "{score} pts",
     "you": "You",
-    "done": "Done"
+    "done": "Done",
+    "voted": "Vote counted"
+  },
+  "vote": {
+    "or": "or",
+    "voted": "Voted! Waiting for the others…",
+    "votes": "{count} of {total} voted",
+    "withMajority": "You're with the majority 👍",
+    "inMinority": "You're in the minority 🦄",
+    "tie": "Split right down the middle!",
+    "noVote": "You didn't vote this time",
+    "share": "{option}: {percent}%, {count, plural, one {# vote} other {# votes}}",
+    "groupResults": "Group results",
+    "mostUnited": "The group agreed most on",
+    "mostDivisive": "The group was most divided on",
+    "bestPair": "Most alike: {a} & {b}",
+    "agreed": "Agreed {same} of {of} times",
+    "yourResults": "You",
+    "withMajorityCount": "With the majority {count} of {total} times",
+    "bestMatch": "Your best match: {name} ({same} of {of})",
+    "allQuestions": "Every question"
   }
 }

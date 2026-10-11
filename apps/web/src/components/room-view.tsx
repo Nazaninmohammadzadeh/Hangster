@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { HostScreen } from '@/components/host-screen';
 import { FinalResults, Leaderboard, PlayerQuestion } from '@/components/live-play';
+import { GroupResultsView } from '@/components/live-vote';
 import { getWsUrl } from '@/lib/config';
 import { connectGameSocket, type SocketStatus } from '@/lib/game-socket';
 import { gamesApi, roomTokens, type RoomState } from '@/lib/games';
@@ -113,7 +114,11 @@ function Room({
   };
 
   if (state.state === 'finished') {
-    return <FinalResults state={state} onDone={done} />;
+    return state.scored ? (
+      <FinalResults state={state} onDone={done} />
+    ) : (
+      <GroupResultsView state={state} onDone={done} />
+    );
   }
 
   async function leave() {
@@ -142,7 +147,7 @@ function Room({
             ? tLive('questionOf', { number: state.question_number, count: state.question_count })
             : `${state.quiz.cover.emoji} ${state.quiz.title}`}
         </p>
-        {inPlay ? (
+        {inPlay && state.scored ? (
           <p className="font-extrabold">
             {tLive('score', { score: state.score.toLocaleString('en') })}
           </p>
