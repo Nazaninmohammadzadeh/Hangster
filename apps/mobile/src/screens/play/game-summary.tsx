@@ -90,8 +90,13 @@ function ReviewRow({ item }: { item: ReviewItem }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const textOf = (id: string | null) => item.options.find((option) => option.id === id)?.text;
-  const symbol = { correct: '✓', wrong: '✕', timeout: '⏰' }[item.outcome];
-  const color = { correct: 'success', wrong: 'danger', timeout: 'warning' } as const;
+  const symbol = { correct: '✓', wrong: '✕', timeout: '⏰', voted: '•' }[item.outcome];
+  const color = {
+    correct: 'success',
+    wrong: 'danger',
+    timeout: 'warning',
+    voted: 'textSecondary',
+  } as const;
 
   return (
     <View style={[styles.row, { borderColor: theme.border }]}>

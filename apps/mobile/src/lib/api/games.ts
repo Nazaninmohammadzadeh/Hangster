@@ -32,7 +32,8 @@ export type GameStateName =
 export type SkippablePhase = 'question_ended' | 'leaderboard';
 
 export const OVER_STATES: readonly GameStateName[] = ['finished', 'abandoned', 'cancelled'];
-export type Outcome = 'correct' | 'wrong' | 'timeout';
+/** `voted`: an opinion game (no right answer). */
+export type Outcome = 'correct' | 'wrong' | 'timeout' | 'voted';
 
 export type GameOption = { id: string; text: string };
 
@@ -55,7 +56,8 @@ export type GameQuestion = {
 export type QuestionResult = {
   outcome: Outcome;
   selected_option: string | null;
-  correct_option: string;
+  /** Null in opinion games. */
+  correct_option: string | null;
   points: number;
   explanation: string;
 };
@@ -95,11 +97,40 @@ export type RoomInfo = {
   host: (RoomPlayer & { plays: boolean }) | null;
 };
 
+/** Someone in a room, as shown next to their vote. */
+export type Voter = { id: string; nickname: string; avatar: Avatar };
+
 /** Everyone may see this once a live question ended. */
 export type Reveal = {
-  correct_option: string;
+  /** Null in opinion games. */
+  correct_option: string | null;
   explanation: string;
-  distribution: { option_id: string; count: number }[];
+  /** `percent`: whole numbers adding up to 100; `voters`: opinion games only. */
+  distribution: { option_id: string; count: number; percent: number; voters?: Voter[] }[];
+  /** Opinion games: the option most chose (null on a tie). */
+  majority_option: string | null;
+};
+
+/** The end of an opinion game, for everyone. */
+export type GroupResults = {
+  questions: {
+    number: number;
+    text: string;
+    options: { id: string; text: string; count: number; percent: number }[];
+    majority_option: string | null;
+    selected_option: string | null;
+  }[];
+  most_united: number | null;
+  most_divisive: number | null;
+  best_pair: { players: Voter[]; same: number; of: number } | null;
+};
+
+/** The end of an opinion game, for one player. */
+export type MyResults = {
+  question_count: number;
+  votes: number;
+  with_majority: number;
+  best_match: { player: Voter; same: number; of: number } | null;
 };
 
 export type Standing = {
@@ -117,6 +148,8 @@ export type GameState = {
   id: string;
   kind: 'solo' | 'live';
   mode: GameMode;
+  /** False for opinion games: no points, no leaderboard, group results at the end. */
+  scored: boolean;
   state: GameStateName;
   /** Grows with every server-side change: a lower seq is an older state. */
   seq: number;
@@ -138,6 +171,9 @@ export type GameState = {
   /** Live rooms: on the leaderboard and at the end. */
   standings: Standing[] | null;
   summary: GameSummary | null;
+  /** Opinion games, at the end. */
+  group_results: GroupResults | null;
+  my_results: MyResults | null;
   /** Live rooms only (null for solo games). */
   room: RoomInfo | null;
   /** Live rooms: the players still in the room, in joining order (empty for solo games). */
@@ -153,6 +189,9 @@ export type GameStart = { player_token: string; game: GameState };
 export type GameHistoryItem = {
   id: string;
   mode: GameMode;
+  kind: 'solo' | 'live';
+  /** False for opinion games: score and correct count mean nothing there. */
+  scored: boolean;
   quiz: GameQuizInfo;
   score: number;
   correct_count: number;

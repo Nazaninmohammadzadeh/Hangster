@@ -18,6 +18,7 @@ export function activeGame(overrides: Partial<GameState> = {}): GameState {
     id: 'g1',
     kind: 'solo',
     mode: 'classic_quiz',
+    scored: true,
     state: 'question_active',
     seq: 1,
     quiz: {
@@ -52,6 +53,8 @@ export function activeGame(overrides: Partial<GameState> = {}): GameState {
     reveal: null,
     standings: null,
     summary: null,
+    group_results: null,
+    my_results: null,
     room: null,
     players: [],
     me: { id: 'p1', is_host: false, plays: true, left: false },
@@ -136,11 +139,12 @@ export function liveReveal(game: GameState, selected: string | null, points: num
       correct_option: 'o1',
       explanation: '',
       distribution: [
-        { option_id: 'o1', count: 1 },
-        { option_id: 'o2', count: 1 },
-        { option_id: 'o3', count: 0 },
-        { option_id: 'o4', count: 0 },
+        { option_id: 'o1', count: 1, percent: 50 },
+        { option_id: 'o2', count: 1, percent: 50 },
+        { option_id: 'o3', count: 0, percent: 0 },
+        { option_id: 'o4', count: 0, percent: 0 },
       ],
+      majority_option: null,
     },
   };
 }
@@ -248,6 +252,76 @@ export function finishedGame(game: GameState): GameState {
           correct_option: 'c1',
           points: 0,
           explanation: 'Toronto is bigger, Ottawa is the capital.',
+        },
+      ],
+    },
+  };
+}
+
+const CHOICES = [
+  { id: 'c1', text: 'Pizza' },
+  { id: 'c2', text: 'Burger' },
+];
+
+/** This or That, question `number` of 3, open for 10 s, seen by the host (who plays). */
+export function voteQuestion(number = 1, overrides: Partial<GameState> = {}): GameState {
+  const now = Date.now();
+  return liveQuestion(number, {
+    mode: 'this_or_that',
+    scored: false,
+    question: {
+      number,
+      type: 'this_or_that',
+      text: 'Pizza or burger?',
+      image_url: '',
+      time_limit_seconds: 10,
+      points: 0,
+      options: CHOICES,
+      started_at: iso(now),
+      ends_at: iso(now + 10_000),
+      selected_option: null,
+      answered_count: 0,
+      player_count: 3,
+    },
+    ...overrides,
+  });
+}
+
+/** The split after a vote: Pizza 2 (Naz, Ali), Burger 1 (Sara); `selected` is the host's. */
+export function voteReveal(selected: string | null, majority: string | null = 'c1'): GameState {
+  const game = voteQuestion(1);
+  return {
+    ...game,
+    state: 'question_ended',
+    seq: game.seq + 1,
+    phase_ends_at: iso(Date.now() + 6_000),
+    question: { ...game.question!, selected_option: selected, answered_count: 3 },
+    result: {
+      outcome: selected ? 'voted' : 'timeout',
+      selected_option: selected,
+      correct_option: null,
+      points: 0,
+      explanation: '',
+    },
+    reveal: {
+      correct_option: null,
+      explanation: '',
+      majority_option: majority,
+      distribution: [
+        {
+          option_id: 'c1',
+          count: 2,
+          percent: 67,
+          voters: [
+            { id: HOST.id, nickname: HOST.nickname, avatar: HOST.avatar },
+            { id: GUEST.id, nickname: GUEST.nickname, avatar: GUEST.avatar },
+          ],
+        },
+        {
+          option_id: 'c2',
+          count: 1,
+          percent: 33,
+          voters: [{ id: 'p3', nickname: 'Sara', avatar: GUEST.avatar }],
         },
       ],
     },

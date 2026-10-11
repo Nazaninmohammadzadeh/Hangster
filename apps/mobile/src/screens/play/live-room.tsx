@@ -22,6 +22,7 @@ import type { SocketStatus } from '@/lib/realtime/game-socket';
 
 import { LiveQuestion } from './live-question';
 import { FinalResults, Leaderboard } from './live-standings';
+import { GroupResultsView } from './live-vote';
 
 type LiveRoomProps = {
   game: GameState;
@@ -49,7 +50,11 @@ export function LiveRoom({ game, credential, onLeave }: LiveRoomProps) {
     return <RoomMessage message={t('play.cancelled')} onDone={onLeave} />;
   }
   if (game.state === 'finished') {
-    return <FinalResults game={game} onDone={onLeave} />;
+    return game.scored ? (
+      <FinalResults game={game} onDone={onLeave} />
+    ) : (
+      <GroupResultsView game={game} onDone={onLeave} />
+    );
   }
   if (!credential) {
     return <RoomMessage message={t('play.unavailable.description')} onDone={onLeave} />;
@@ -120,7 +125,7 @@ function Room({
             ? t('play.questionOf', { number: game.question_number, count: game.question_count })
             : game.quiz.title}
         </ThemedText>
-        {inPlay && game.me.plays ? (
+        {inPlay && game.me.plays && game.scored ? (
           <ThemedText type="defaultBold">
             {t('play.score', { score: new Intl.NumberFormat(i18n.language).format(game.score) })}
           </ThemedText>

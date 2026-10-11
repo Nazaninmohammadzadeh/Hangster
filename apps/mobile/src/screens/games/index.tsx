@@ -105,11 +105,13 @@ export function Games() {
 function HistoryRow({ item, onPress }: { item: GameHistoryItem; onPress: () => void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const result = t('games.historyItem', {
-    correct: item.correct_count,
-    count: item.question_count,
-    score: new Intl.NumberFormat(i18n.language).format(item.score),
-  });
+  const result = !item.scored
+    ? t('games.historyVotes', { count: item.question_count })
+    : t('games.historyItem', {
+        correct: item.correct_count,
+        count: item.question_count,
+        score: new Intl.NumberFormat(i18n.language).format(item.score),
+      });
   const date = new Intl.DateTimeFormat(i18n.language, {
     day: 'numeric',
     month: 'short',

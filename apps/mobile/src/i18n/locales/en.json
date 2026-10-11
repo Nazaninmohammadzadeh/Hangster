@@ -125,7 +125,8 @@
       "title": "Game not available",
       "description": "It was started on another device or has ended."
     },
-    "continue": "Continue playing"
+    "continue": "Continue playing",
+    "voted": "Vote counted"
   },
   "room": {
     "joinTitle": "Join a game",
@@ -174,7 +175,9 @@
       "title": "Keep your game history",
       "description": "Sign in to see every game you finish here. You can always play as a guest.",
       "signIn": "Sign in"
-    }
+    },
+    "historyVotes_one": "Voted with friends · {{count}} question",
+    "historyVotes_other": "Voted with friends · {{count}} questions"
   },
   "placeholder": {
     "badge": "Coming soon",
@@ -351,5 +354,26 @@
     "points": "{{score}} pts",
     "delta": "+{{points}}",
     "you": "You"
+  },
+  "vote": {
+    "or": "or",
+    "voted": "Voted! Waiting for the others…",
+    "votes": "{{count}} of {{total}} voted",
+    "withMajority": "You're with the majority 👍",
+    "inMinority": "You're in the minority 🦄",
+    "tie": "Split right down the middle!",
+    "noVote": "You didn't vote this time",
+    "share_one": "{{option}}: {{percent}}%, {{count}} vote",
+    "share_other": "{{option}}: {{percent}}%, {{count}} votes",
+    "groupResults": "Group results",
+    "mostUnited": "The group agreed most on",
+    "mostDivisive": "The group was most divided on",
+    "bestPair": "Most alike: {{a}} & {{b}}",
+    "agreed": "Agreed {{same}} of {{of}} times",
+    "yourResults": "You",
+    "withMajorityCount": "With the majority {{count}} of {{total}} times",
+    "bestMatch": "Your best match: {{name}} ({{same}} of {{of}})",
+    "allQuestions": "Every question",
+    "nextIn": "Next question in {{seconds}} s"
   }
 }

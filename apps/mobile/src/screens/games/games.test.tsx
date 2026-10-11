@@ -34,6 +34,8 @@ const api = jest.mocked(gamesApi);
 const finished: GameHistoryItem = {
   id: 'g1',
   mode: 'classic_quiz',
+  kind: 'solo',
+  scored: true,
   quiz: activeGame().quiz,
   score: 3000,
   correct_count: 3,

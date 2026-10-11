@@ -10,6 +10,7 @@ const LOOK: Record<Outcome, { symbol: string; titleKey: string; color: ThemeColo
   correct: { symbol: '✅', titleKey: 'play.correct', color: 'success' },
   wrong: { symbol: '❌', titleKey: 'play.wrong', color: 'danger' },
   timeout: { symbol: '⏰', titleKey: 'play.timeUp', color: 'warning' },
+  voted: { symbol: '🗳️', titleKey: 'play.voted', color: 'primary' },
 };
 
 type ResultBannerProps = {

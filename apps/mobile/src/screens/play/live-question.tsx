@@ -22,6 +22,7 @@ import {
 
 import { AnswerOptions } from './answer-options';
 import { RECHECK_AFTER_DEADLINE_MS } from './constants';
+import { ChoiceCards, VoteSplit } from './live-vote';
 import { ResultBanner } from './result-banner';
 import { TimerBar } from './timer-bar';
 
@@ -38,7 +39,8 @@ type LiveQuestionProps = {
 /**
  * A question in a live room: answer once before the server's deadline, see how many have
  * answered (never what), then the reveal — right answer, own points, how the room answered.
- * The room moves on by itself; the host may move on early.
+ * Opinion games (This or That) show big choice cards and, afterwards, how the room split and
+ * who chose what. The room moves on by itself; the host may move on early.
  */
 export function LiveQuestion({ game, question, credential }: LiveQuestionProps) {
   const { t } = useTranslation();
@@ -101,14 +103,18 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
       <ThemedText type="title" accessibilityRole="header">
         {question.text}
       </ThemedText>
-      <AnswerOptions
-        options={question.options}
-        picked={choice}
-        sending={answer.isPending}
-        locked={locked}
-        result={marks}
-        onPick={pick}
-      />
+      {game.scored ? (
+        <AnswerOptions
+          options={question.options}
+          picked={choice}
+          sending={answer.isPending}
+          locked={locked}
+          result={marks}
+          onPick={pick}
+        />
+      ) : reveal ? null : (
+        <ChoiceCards options={question.options} picked={choice} locked={locked} onPick={pick} />
+      )}
 
       {sendFailed && choice && isOpen ? (
         <View style={styles.block}>
@@ -125,22 +131,32 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
             </ThemedText>
           ) : choice !== null && !sendFailed && !answer.isPending ? (
             <ThemedText themeColor="textSecondary" style={styles.center}>
-              {t('live.locked')}
+              {game.scored ? t('live.locked') : t('vote.voted')}
             </ThemedText>
           ) : null}
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.center}>
-            {t('live.answered', { count: question.answered_count, total: question.player_count })}
+            {t(game.scored ? 'live.answered' : 'vote.votes', {
+              count: question.answered_count,
+              total: question.player_count,
+            })}
           </ThemedText>
         </View>
       ) : null}
 
-      {reveal ? (
+      {reveal && game.scored ? (
         <>
           {game.result ? <ResultBanner options={question.options} result={game.result} /> : null}
           <Distribution options={question.options} reveal={reveal} />
-          <MoveOn game={game} credential={credential} />
         </>
       ) : null}
+      {reveal && !game.scored ? (
+        <VoteSplit
+          options={question.options}
+          reveal={reveal}
+          selected={game.me.plays ? question.selected_option : null}
+        />
+      ) : null}
+      {reveal ? <MoveOn game={game} credential={credential} /> : null}
     </View>
   );
 }
@@ -200,8 +216,9 @@ export function MoveOn({ game, credential }: { game: GameState; credential: Game
     gamesApi.skip(game.id, credential, game.question_number, phase),
   );
   const seconds = Math.ceil(remaining / 1000);
+  // Without scores there is no leaderboard: the reveal leads to the next question.
   const [waitKey, buttonKey] =
-    phase === 'leaderboard'
+    phase === 'leaderboard' || (!last && !game.scored)
       ? ['live.nextQuestionIn', 'live.nextQuestion']
       : last
         ? ['live.finalResultsIn', 'live.seeFinalResults']
