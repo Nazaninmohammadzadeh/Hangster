@@ -60,22 +60,24 @@ start ─▶ QUESTION_ACTIVE ──answer / deadline──▶ QUESTION_ENDED ─
 
 ## Session state machine
 
+Live rooms (solo games skip the lobby, countdown and leaderboard and move on with `next`):
+
 ```
-LOBBY ──start (host, ≥ min players)──▶ COUNTDOWN ──▶ QUESTION_ACTIVE ──deadline or all answered──▶ QUESTION_ENDED
-  ▲                                                        ▲                                            │
-  │                                                        └────────────── next (host/auto) ── LEADERBOARD ◀┘
-  └─ (players join/leave)                                                         │ last question
-                                                                                  ▼
-                                                                              FINISHED
+LOBBY ──start (host, ≥ min players)──▶ COUNTDOWN ─3 s─▶ QUESTION_ACTIVE ──deadline, or every connected player answered──▶ QUESTION_ENDED
+  ▲                                                          ▲                                                        │ reveal 6 s
+  └─ players join/leave                                      └──────────── 5 s ──── LEADERBOARD ◀──── not the last ───┤
+                                                                                                                      │ last question
+                                                                                                                      ▼
+                                                                                                                  FINISHED
 ```
 
 | State             | Allowed commands                         | Leaves when                          |
 | ----------------- | ---------------------------------------- | ------------------------------------ |
 | `LOBBY`           | join, leave, start (host); kick later    | host starts, host leaves (→ `ABANDONED`) |
-| `COUNTDOWN`       | leave; start again is a no-op            | countdown deadline (Phase 5; until then the room stays here) |
-| `QUESTION_ACTIVE` | answer (once per player), leave          | `ends_at` passed or everyone answered|
-| `QUESTION_ENDED`  | —                                        | results computed (immediate)         |
-| `LEADERBOARD`     | next (host) / auto-advance               | host or auto-advance deadline        |
+| `COUNTDOWN`       | leave; start again is a no-op            | `phase_ends_at` (3 s)                 |
+| `QUESTION_ACTIVE` | answer (once per player), leave          | `ends_at` + 750 ms grace, or every connected player answered |
+| `QUESTION_ENDED`  | leave; next (host) ends it early         | `phase_ends_at` (reveal, 6 s)         |
+| `LEADERBOARD`     | leave; next (host) ends it early         | `phase_ends_at` (5 s)                 |
 | `FINISHED`        | —                                        | terminal; room code released         |
 
 Transitions are performed by one service function that locks the session row
@@ -93,20 +95,54 @@ Terminal states: `FINISHED`, `ABANDONED` (the solo player quit, or the room's ho
 - A live room is a `GameSession` with `kind = live`: the quiz's questions are copied in when the
   room opens (as for solo games), the host is a `GamePlayer` with `is_host`.
 - 6-digit numeric code from `secrets`, unique among *open* live rooms (partial unique
-  constraint over `lobby`, `countdown`, `question_active`, `question_ended`; up to 10 retries
-  on collision). The code is released when the room ends, so it can be reused later.
+  constraint over `lobby` … `leaderboard`; up to 10 retries on collision). The code is
+  released when the room ends, so it can be reused later.
 - Up to 20 players; at least 2 to start (or the mode's `min_players` when higher). Joining only
-  in the lobby; names unique per room ignoring case.
+  in the lobby; names unique per room ignoring case. Only modes with live play
+  (`live_playable` in the registry) can be hosted.
+- The host usually plays (phone). A shared screen (web host page) hosts with `plays = false`:
+  it runs the game but is not a player.
 - A lobby nobody started within 12 hours is closed lazily, when someone tries to join it.
 - Every change (join, leave, start, presence) locks the session row, bumps `seq` and — after
   the commit — notifies the room's channel group; each socket then sends its player the full
   state (`game.state_sync`).
-- Presence: `GamePlayer.connections` counts the player's authenticated sockets (one per
-  device); `online` = `connections > 0`. Each socket that opens or closes updates it atomically
-  and bumps `seq`.
-- Host leaving (the *Leave room* action) closes the room for everyone (`ABANDONED`). A host who
-  only disconnects (background, network loss) stays host and appears offline; the room waits.
-  A reconnect grace period and host transfer come with live questions (Phase 5+).
+- Presence (`apps/games/presence.py`): one `GameConnection` row per authenticated socket,
+  refreshed by every `game.ping` (clients ping every 20 s); a player is online while one row is
+  fresher than 45 s. Closing a socket deletes its row at once; a socket that died without
+  closing (network loss, server restart) expires and the next heartbeat in the room tells
+  everyone. Each presence change bumps `seq`.
+- Host leaving (the *Leave room* / *Close room* action) closes the room for everyone
+  (`ABANDONED`). A host who only disconnects stays host and appears offline: in the lobby the
+  room waits for them (players see a notice and may leave); once started, the game runs on by
+  itself and the host can come back at any time (ADR-0036). Host transfer is not needed for
+  that and is left for later.
+
+## Live play (implemented in Phase 5)
+
+`backend/apps/games/live.py`. The same engine as solo games judges and scores answers
+(`services.record_answer`); live play adds the room cycle:
+
+- **Deadlines are data.** Each phase ends at `GameSession.phase_ends_at` (countdown, reveal,
+  leaderboard) or at the open question's `ends_at` + 750 ms answer grace. `advance_due`
+  performs every transition whose deadline has passed, under the session row lock; it is
+  called by every request (`GET`, answer, next) and every socket that authenticates, so a
+  room catches up even after everyone was offline.
+- **On time without a scheduler.** Each connected socket's consumer wakes up just after the
+  room's next deadline (from the state it just sent) and calls `advance_due`. The first one
+  moves the room on; the others find nothing due. A timer that fires late or twice changes
+  nothing — the database decides. No Celery/cron process is needed.
+- **Each new phase starts at "now"**, so a question opened late (e.g. a room nobody watched)
+  still gives everyone its full time.
+- **Ending a question early**: once every connected player who plays has answered (players
+  offline or gone are not waited for). Checked on each answer, when someone leaves and when a
+  socket closes.
+- **Host skip**: `next {after, phase}` ends the reveal or leaderboard of that question now;
+  repeating it is harmless (it only acts in that exact phase).
+- **Finishing** after the last reveal: `finished_at`, `play_count + 1` (completed games only),
+  standings, history for signed-in players.
+- **Per-player views**: while a question is open each player sees only their own choice and
+  the answered count; after it: the right answer, own points, the answer distribution; then
+  standings with ranks and the last question's points.
 
 ## Game mode registry
 
@@ -182,5 +218,6 @@ server from the question's `started_at` to receiving the answer. So a correct an
 Client reconnects to `/ws/games/<id>/`, sends `game.auth` with its player token → server replies
 `game.state_sync` built from the database (the same object as `GET /api/games/<id>/`: state,
 room, players, current question with `ends_at`, own result, `seq`). Clients replace their state
-with it; anything with a lower `seq` than what they hold is ignored. Implemented for the lobby
-in Phase 4 (mobile and web clients reconnect with backoff 1–10 s and a 20 s heartbeat).
+with it; anything with a lower `seq` than what they hold is ignored. A player's choice for the
+open question is part of that state (`question.selected_option`), so a reconnecting phone shows
+its answer locked. Mobile and web clients reconnect with backoff 1–10 s and a 20 s heartbeat.

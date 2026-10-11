@@ -700,10 +700,214 @@ Each browser **tab** is its own player. Running: Docker (database, Redis), backe
 | Overall | PASS — "tamam denemeleri yaptim … bir sorun yok"; server data shows a 3-player room started and closed. Regression items were not reported one by one |
 | Open issues | Known issues 1–3 are Phase 5 work (heartbeat presence, host disconnect, rooms after the countdown); 4 (500 while Redis is down) open; MT-MOBILE-005 blocked on the Expo login |
 
+---
+
+## Phase 5 — Classic live quiz (host screen + phones)
+
+The whole quiz now runs live: questions on the server timer, answers, reveal, leaderboard,
+final standings. The game moves on by itself; the host may skip ahead.
+
+**Devices**
+
+| | Device | How |
+| --- | --- | --- |
+| **A** | Laptop browser — the host screen | **http://192.168.1.173:3000/host** (use the Wi-Fi address, not `localhost`, so the screen shows an address phones can open) |
+| **B** | Android phone, Expo Go | the Hangster project (Metro was restarted for Phase 5 — open it again) |
+| **C** | A second phone/tablet, or a second browser window on the laptop | phone: http://192.168.1.173:3000/join · laptop: a new Chrome window → http://localhost:3000/join |
+
+Running: Docker (database, Redis), backend, Metro (`apps/mobile`: `npm run start:go -- --clear`)
+and `npm run dev` in `apps/web`. Times below are server times; every screen follows the server
+clock.
+
+### MT-GAME-001 — Host on the big screen
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | On A open the host page → **Host this game** on **World Capitals** |
+| Expected result | A shows the room: *Join at 192.168.1.173:3000/join*, the room code in large digits, *Players 0 / 20*, **Start game** disabled with *At least 2 players are needed to start.*, the keyboard hint at the bottom |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-002 — Players join; the screen is not a player
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-GAME-001 |
+| Steps | 1. On B: Home → **Join a game** → the code, name **Phone** 2. On C join with the name **Second** |
+| Expected result | Both appear on A within about a second, *Online*. B's lobby says *Host runs the game on a shared screen.* and lists 2 players (the screen is not one of them). **Start game** on A is enabled |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-003 — Start and a question everyone answers
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-GAME-002 |
+| Steps | 1. On A press **Space** (or click **Start game**) 2. When question 1 appears, answer it on B and on C (the right answer on B) |
+| Expected result | 1. All devices count 3-2-1 together; question 1 opens on all of them at the same moment with a 20-second bar. A shows the question and four options large, plus *0 of 2 answered*; no option is marked anywhere 2. After each answer A shows *1 of 2*, then the question ends at once (no waiting for the timer). B: *Correct!* *+N points* (N between 500 and 1000, more when faster), the right option ✓, *How everyone answered* with one answer each. A shows the same distribution, the right answer in green, the explanation and *Leaderboard in 6 s* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-004 — Wrong answer
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question |
+| Steps | Answer wrong on C |
+| Expected result | C (after the question ends): *Not quite*, its option ✕, the right one ✓ and *The answer was …*, 0 points; the leaderboard shows C with no *+points* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-005 — Time runs out
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question |
+| Steps | Answer on C only; don't touch B; watch B's bar |
+| Expected result | The question waits for B (still connected). At 0 B shows *Time's up! Waiting for the results…*, then about a second later *Time's up!* with the right answer marked; A shows the reveal at the same moment |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-006 — Duplicate taps
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question |
+| Steps | On B tap an answer, then quickly tap it again and tap another option |
+| Expected result | Only the first tap counts: *Answer locked in. Waiting for the others…*, the other options can't be tapped; the answered count on A rises by one, not two |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-007 — Reveal, leaderboard, skipping ahead
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A question just ended |
+| Steps | 1. Let the reveal run out 2. On the next reveal press **Enter** on A, then **Enter** again on the leaderboard |
+| Expected result | 1. After 6 s all devices show the **Leaderboard** (*After question n of 10*, ranks with 🥇🥈, *+points* of the last question, *Next question in 5 s*), then the next question opens by itself 2. Each Enter moves everyone on at once (reveal → leaderboard → next question). B and C have no skip button |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-008 — Phone in the background
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question, before B answers; C has answered |
+| Steps | On B press the Android Home button, wait 5 s, return to Expo Go |
+| Expected result | While B is away the question ends as soon as C has answered (nobody waits for an offline player). Back in the app B shows the current phase (reveal or next question) with the right time left — no restart needed |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | If you return while the same question is still open, the bar shows the time the server says, not a fresh 20 s |
+
+### MT-GAME-009 — Connection lost and back (reconnect, late answer)
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question |
+| Steps | 1. On B answer, then turn on airplane mode for ~10 s, turn it off 2. Next question: turn on airplane mode first, tap an answer, wait until the question is over on A, turn airplane mode off (tap **Try again** if it is still shown) |
+| Expected result | 1. *Connection lost — reconnecting…* while offline; afterwards B is in the current phase, its answer still marked as chosen, score unchanged 2. *Couldn't send your answer.* with **Try again**; once the network is back B shows the server's result for that question: *Time's up!*, no points, your tap not marked as an answer — a late answer never counts |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-010 — The host screen disconnects
+
+| Field | Value |
+| --- | --- |
+| Preconditions | During a question |
+| Steps | 1. On A reload the page (F5) 2. Later close the laptop's Wi-Fi for ~15 s, then turn it back on |
+| Expected result | The game on B and C goes on without pause: questions end and move on by themselves. A comes back to the current phase of the same room after the reload, and after Wi-Fi returns (*Connection lost — reconnecting…* meanwhile) |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-011 — The game finishes
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Play to the end (10 questions) |
+| Steps | Watch the last reveal end |
+| Expected result | A: **Final results** with the standings (🥇🥈) and **Host another game**. B and C: **Final results**, *You won! 🏆* or *You finished #n*, *X points · k of 10 correct*, **Done**. Signed in on B: the Games tab lists the game; Home → Trending includes World Capitals |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-012 — The host closes the room
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A new room (A hosts, B and C joined), during a question |
+| Steps | On A press **Esc** (or **Close room**) → confirm |
+| Expected result | A goes back to the host page; B and C show *The host closed the room.* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-013 — A phone hosts and plays
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | 1. On B: World Capitals → **Play with friends** → **Create room** 2. Join with C, start on B 3. Answer on both; on the reveal tap **Show leaderboard** on B |
+| Expected result | B is host and player: it answers, gets points and has the skip buttons (*Show leaderboard*, *Next question*, *See final results*); C has none |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### MT-GAME-014 — Party games can't be played live yet
+
+| Field | Value |
+| --- | --- |
+| Preconditions | — |
+| Steps | On B open **Most Likely To: Friends Edition** |
+| Expected result | **Play with friends** is disabled with *Live games of this kind are coming soon.* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes |  |
+
+### Carried over (regression)
+
+| ID | Short check | Pass/Fail |
+| --- | --- | --- |
+| MT-ROOM-003 | Wrong code / taken name are refused | |
+| MT-ROOM-004 | Presence: Home button → *Offline* on others, back → *Online* | |
+| MT-ROOM-009 | Back to the room from Home after closing Expo Go | |
+| MT-SOLO-001 | A solo game to the end still works | |
+| MT-DISCOVER-006 | Backend stopped → message, then recovery | |
+| MT-MOBILE-005 | EAS development build — **needs your Expo account login** | BLOCKED |
+
+### Known issues going into the gate
+
+1. A room with nobody connected doesn't move on; it continues (from that moment) when someone
+   comes back. Expected when everyone leaves at once.
+2. Open the host page through the Wi-Fi address (http://192.168.1.173:3000/host): opened as
+   `localhost`, the join address on the screen only works on the laptop. (`next dev` prints
+   192.168.56.1 — that is the VirtualBox adapter, not the Wi-Fi.)
+3. A browser player in a background tab may be counted offline after a while (browsers slow
+   down timers in background tabs) — the room then doesn't wait for them.
+4. In the lobby the room waits for an offline host (players see a notice); there is no host
+   transfer yet.
+5. Rate-limited requests answer 500 instead of a clear error while Redis is down.
+6. No sounds or animations yet; the host screen design is functional, its polish is Phase 14.
+
+## Phase 5 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date | |
+| Overall | NOT RUN |
+| Open issues | |
+
 ## Planned test IDs (later phases)
 
-MT-GAME-001 Create room · MT-GAME-002 Join room · MT-GAME-003 Three-player
-quiz · MT-GAME-004 Wrong answer · MT-GAME-005 Timeout · MT-GAME-006 Reconnect · MT-GAME-007 Host
-leaves · MT-GAME-008 Game finishes · MT-TOO-001 This or That · MT-WOR-001 Would You Rather ·
+MT-TOO-001 This or That · MT-WOR-001 Would You Rather ·
 MT-MOST-001 Most Likely To · MT-WKM-001 Who Knows Me Better · MT-COUPLE-001 Couple Match ·
 MT-CREATE-001 Create quiz · MT-DISCOVER-001 Discover public quiz

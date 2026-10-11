@@ -47,7 +47,33 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 4, 2026-10-09)
+## Current results (Phase 5, 2026-10-11)
+
+| Suite                         | Result                       |
+| ----------------------------- | ---------------------------- |
+| Backend pytest                | 282 passed (Phase 4: 260) — new: live play on the frozen clock (first question opens when the countdown ends with the full time, speed scoring on the server, others see only the answered count, the question ends once every connected player answered, nobody waits for an offline player, timeout after the grace, late/duplicate/foreign/wrong-question answers refused, reveal → leaderboard → next question, shared ranks, host skip incl. idempotency and `not_host`, finishing with standings/summary/play count, screen host can't answer and isn't waited for, a player who left can't answer and isn't waited for, the host leaving ends the game, finished live games in the history); sockets in real time (a whole game moved on only by server deadlines, the room carries on without the host, a room nobody watched catches up when a socket returns, a socket that went silent expires and comes back with its next ping, a failed sync closes with 1011, a crashed consumer still removes its socket); quiz list `live=true`, `is_live_playable`, hosting refuses modes without live play; screen hosts |
+| Backend Ruff lint / format    | clean / clean                |
+| Backend migrations check      | no missing migrations        |
+| Mobile Jest                   | 154 passed (28 suites; Phase 4: 145) — new: answering once with the answered count, a remembered choice after reconnect, an unsent answer never shown as counted, reveal with points and distribution, host skip, time's up with the right answer for a non-host, standings between questions, final results (place and winner), lobby notices for a screen host and an offline host, "Play with friends" only for live-playable modes |
+| Mobile ESLint / Prettier / tsc | clean / clean / clean       |
+| Mobile `expo export -p android` | bundle built (Hermes)      |
+| Web ESLint / tsc / Playwright | clean / clean / 38 passed (Phase 4: 30) — new: a browser player answers, sees the reveal, leaderboard and final standings; a remembered choice after reload; the host page lists live quizzes, hosts on the screen (`plays: false`), starts with Space, shows the question without marking answers, reveal, Enter skips (`{after, phase}`), Esc closes; host page fits small screens |
+
+Also verified against the real running stack (Daphne + Redis + PostgreSQL):
+
+- a scripted 10-question game (screen host, two players with sockets): every phase in order,
+  ended by deadlines (countdown 3.2 s after start, a skipped question timed out at 20.8 s,
+  reveal 6 s, leaderboard 5 s), final standings, sockets closed with 4410. A first run without
+  client pings showed presence expiring after 45 s as designed;
+- the web host screen in the browser with two scripted players: lobby with presence, Space to
+  start, question with the answered count, reveal with the distribution, Enter ending the
+  reveal early (server timestamps: 6.9 s instead of 11.2 s to the next question), a reload
+  coming back to the same room mid-game, final standings;
+- the mobile app (Expo web preview) as a player in a browser-hosted room: question, answer,
+  *Correct! +734 points*, distribution, a question running to its deadline while the phone
+  hadn't answered, leaderboard, next question by itself.
+
+### Phase 4 results (2026-10-09)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |

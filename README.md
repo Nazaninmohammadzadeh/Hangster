@@ -3,9 +3,9 @@
 A worldwide social quiz and party-game platform: quiz night, party games, friend quizzes and
 couple games in one place. Create a room, share a 6-digit code, play together.
 
-> **Status: Phase 4 — rooms and realtime foundation** (host a room, join with a 6-digit code
-> from the app or a browser, lobby with presence, synchronized start, reconnect), waiting for
-> its 3-device manual gate. Phases 0–3 accepted.
+> **Status: Phase 5 — classic live quiz** (questions on the server timer, answers, reveal,
+> leaderboard and final standings on phones, in the browser and on a shared host screen),
+> waiting for its manual gate. Phases 0–4 accepted.
 > The product specification is [`docs/master-plan.md`](docs/master-plan.md); phases are
 > completed one at a time and each ends at a manual test gate
 > ([`docs/manual-test-checklist.md`](docs/manual-test-checklist.md)).

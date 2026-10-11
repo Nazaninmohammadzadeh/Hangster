@@ -120,6 +120,7 @@ with the field in `fields`):
 | `category` | category slug |
 | `mode` | `classic_quiz`, `true_false`, `this_or_that`, `would_you_rather`, `most_likely_to`, `who_knows_me`, `couple_match` |
 | `language` | content language, e.g. `en` |
+| `live` | `true`: only quizzes whose mode can be played in a live room already (registry) |
 | `ordering` | `trending` (default: plays, likes, newest, title), `popular` (likes, plays, newest, title), `new` (newest, title) |
 | `page`, `page_size` | page number (out of range → 404), page size 20 by default, max 50 |
 
@@ -152,14 +153,14 @@ emoji and color; counters are real — a new quiz has `play_count: 0`):
 {
   "description": "From Ottawa to Canberra: …", "like_count": 0,
   "estimated_duration_seconds": 200,
-  "is_social": false, "is_solo_playable": true, "min_players": 1,
+  "is_social": false, "is_solo_playable": true, "is_live_playable": true, "min_players": 1,
   "status": "published", "visibility": "public", "is_owner": false,
   "published_at": "2026-10-02T20:41:07.512345Z"
 }
 ```
 
 `estimated_duration_seconds` is the sum of the question time limits; `is_social`,
-`is_solo_playable` and `min_players` come from the game mode registry
+`is_solo_playable`, `is_live_playable` and `min_players` come from the game mode registry
 ([game-engine.md](game-engine.md#game-mode-registry)).
 
 ## Games — `/api/games/`
@@ -245,50 +246,79 @@ History item: `{id, mode, quiz, score, correct_count, question_count, finished_a
 ### Live rooms
 
 A host opens a room for a quiz and gets a 6-digit code; others join with the code (no account
-needed), wait in the lobby, and the host starts. Seats are taken over REST; live updates come
-over the game socket.
+needed), wait in the lobby, and the host starts. The server then runs the questions on its own
+deadlines (Phase 5). Seats and commands go over REST; live updates come over the game socket.
 
 | Method & path | Who | Body | Response |
 | --- | --- | --- | --- |
-| `POST live/` | anyone (access token when signed in) | `{quiz: "<slug>", nickname?, avatar?}` | 201 `{player_token, game: GameState}` — the caller is the host |
+| `POST live/` | anyone (access token when signed in) | `{quiz: "<slug>", nickname?, avatar?, plays?}` | 201 `{player_token, game: GameState}` — the caller is the host |
 | `POST join/` | anyone | `{code: "123456", nickname?, avatar?}` | 201 `{player_token, game: GameState}` |
 | `POST <id>/start/` | the host | — | `GameState` (`countdown`) |
+| `POST <id>/answers/` | a player who plays | `{question: <number>, option: "<option id>"}` | `GameState` (own choice locked; `question_ended` if it was the last answer) |
+| `POST <id>/next/` | the host | `{after: <number>, phase: "question_ended" \| "leaderboard"}` | `GameState` — ends that phase now; repeating it changes nothing |
 | `POST <id>/leave/` | a player | — | `GameState` (`me.left: true`; `abandoned` when the host leaves) |
 | `GET <id>/` | a player | — | `GameState` |
 
 - `nickname`: 1–30 characters after trimming (the display-name rules); guests must send one,
   signed-in players default to their profile name. `avatar`: a preset key; default the
   profile's (signed in) or a random one. Names are unique per room, ignoring case.
-- Codes are random and unique among open rooms (`lobby` … `question_ended`); spaces are
+- `plays: false` (default `true`): a shared screen hosts (the web host page). It is not a
+  player: not in `players`, not counted for the minimum or the 20 places, can't answer
+  (`not_a_player`), gets no `result`/`summary`; its nickname defaults to `Host`.
+- Only modes with live play can be hosted (`not_live_playable` otherwise; quiz details show
+  `is_live_playable`, and `GET /api/quizzes/?live=true` lists them).
+- Codes are random and unique among open rooms (`lobby` … `leaderboard`); spaces are
   ignored (`"483 921"` works). Joining is possible only in the `lobby`; a lobby nobody started
   within 12 hours is closed when someone tries to join it.
 - A room holds up to 20 players. Starting needs at least `room.min_players` players present
   (2, or the mode's minimum when higher). Start is idempotent during the countdown.
-- `start` puts the room into `countdown` with `room.countdown_ends_at` 3 s ahead; every device
-  counts down to that server time. (Live questions follow in Phase 5; until then the room stays
-  in `countdown`.)
+- **The cycle** (all on the server clock, `phase_ends_at` tells when the room moves on):
+  `countdown` 3 s → `question_active` (the question's time limit; starts when the server opens
+  it, so everyone gets the full time) → `question_ended` (reveal, 6 s) → `leaderboard` (5 s) →
+  next question … ; after the reveal of the last question → `finished`. Nobody has to press
+  anything; the host may end the reveal or the leaderboard early with `next/`.
+- **Answers**: one per player and question, judged on the server until `ends_at` + 750 ms;
+  points as in solo games (speed-weighted). A question ends early once every *connected* player
+  has answered — nobody waits for a player who is offline or left.
 - Leaving is final for that seat. The host leaving closes the room for everyone (`abandoned`).
-- Solo actions (`answers/`, `next/`, `abandon/`) answer `not_allowed_in_this_game` in a live
-  room; `start/` and `leave/` answer it in a solo game.
+  A host who only disconnects doesn't stop the game; it carries on by itself.
+- A finished live game counts as a play of the quiz and appears in the history of signed-in
+  players.
+- `abandon/` is solo only (`not_allowed_in_this_game` in a room — players leave instead);
+  `start/` and `leave/` answer it in a solo game.
 
 `GameState` of a live room adds (solo games: `room: null`, `players: []`):
 
 ```json
 {
-  "kind": "live", "state": "lobby", "seq": 4,
-  "room": { "code": "483921", "max_players": 20, "min_players": 2, "countdown_ends_at": null },
+  "kind": "live", "state": "lobby", "seq": 4, "phase_ends_at": null,
+  "room": { "code": "483921", "max_players": 20, "min_players": 2,
+            "host": { "id": "…", "nickname": "Naz", "avatar": { … }, "is_host": true,
+                      "online": true, "plays": true } },
   "players": [
     { "id": "…", "nickname": "Naz", "avatar": { "key": "owl", "emoji": "🦉", "color": "#78716C" },
       "is_host": true, "online": true },
     { "id": "…", "nickname": "Ali", "avatar": { "key": "fox", "emoji": "🦊", "color": "#F97316" },
       "is_host": false, "online": false }
   ],
-  "me": { "id": "…", "is_host": false, "left": false }
+  "me": { "id": "…", "is_host": false, "plays": true, "left": false },
+  "reveal": null, "standings": null
 }
 ```
 
-`players` lists the players still in the room in joining order; `online` means at least one of
-their sockets is connected.
+`players` lists the players still in the room in joining order (a screen host is only in
+`room.host`); `online` means one of their sockets sent a heartbeat in the last 45 s.
+
+During play (the same objects arrive over the socket — see
+[realtime-protocol.md](realtime-protocol.md#play-payload-in-gamestate_sync)):
+
+- `question` adds `selected_option` (only the caller's own choice), `answered_count` and
+  `player_count` — never what others chose before the end.
+- `question_ended` adds `reveal: {correct_option, explanation, distribution: [{option_id,
+  count}]}` and the caller's `result`.
+- `leaderboard` and `finished` add `standings: [{id, nickname, avatar, score, delta, rank}]`
+  (players still in the room; `delta` = points of the last question; equal scores share a
+  rank). `finished` adds the caller's `summary` (timed from the first question).
 
 | Code | Status | When |
 | --- | --- | --- |
@@ -299,10 +329,14 @@ their sockets is connected.
 | `game_already_started` | 409 | joining or starting after the lobby |
 | `room_full` | 409 | 20 players already |
 | `nickname_taken` | 409 | someone in the room uses this name |
-| `not_host` | 403 | `start` by someone other than the host |
+| `not_live_playable` | 400 | hosting a quiz whose mode has no live play yet |
+| `not_host` | 403 | `start` or `next` by someone other than the host |
 | `not_enough_players` | 409 | `start` with fewer than `room.min_players` |
-| `not_allowed_in_this_game` | 409 | a solo action in a room, or a room action in a solo game |
-| `game_over` | 409 | the room was closed |
+| `not_a_player` | 403 | answering as a screen host or after leaving |
+| `not_current_question`, `already_answered`, `too_late`, `invalid_option` | 409/400 | as in solo games |
+| `required` (field `phase`) | 400 | `next` in a room without `phase` |
+| `not_allowed_in_this_game` | 409 | `abandon` in a room, or a room action in a solo game |
+| `game_over` | 409 | the room was closed or finished |
 
 Rate limit: `join/` 20/min per client (`THROTTLE_GAME_JOIN`; also slows down guessing codes),
 `live/` shares the start limit.

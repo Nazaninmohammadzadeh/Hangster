@@ -127,15 +127,17 @@ Full endpoint reference: [api.md](api.md).
 | History | Finished games of signed-in players (`/api/games/history/`); questions are copied into each game, so history never changes when quizzes are edited. Completed games feed `play_count` (Trending). |
 | Resume | The phone keeps the game in progress (id + token) in secure storage: Home and the Games tab offer *Continue playing*, also after an app restart; expired questions come back as timeouts. |
 
-## Live rooms (Phase 4)
+## Live rooms (Phase 4) and live play (Phase 5)
 
 | Concern | Decision |
 | --- | --- |
 | Seats | REST: `POST /api/games/live/` (host) and `/api/games/join/` (6-digit code) return a player token, as for solo games; guests need only a name. |
 | Live updates | One WebSocket per player and device (`/ws/games/<id>/`). Authentication in the first message (`game.auth`), never in the URL. After every committed change the room's channel group is notified and each socket sends its own player the full state (`game.state_sync`) — no deltas to replay, reconnect = resync (ADR-0031). |
-| Presence | Counter of authenticated sockets per player; a socket that crashes still decrements it. Clients keep the socket only while the room is on screen and the app is in the foreground. |
-| Commands | Start and leave are REST calls (status codes, idempotency, same error envelope); the socket is read-only plus heartbeat in Phase 4. |
-| Clients | Mobile: `src/lib/realtime/game-socket.ts`, `src/hooks/use-live-game.ts`, `src/screens/play/live-room.tsx`, join/host modals. Web: `/join` and `/room/[id]` for joining from a browser (token per tab in `sessionStorage`). |
+| Presence | One row per authenticated socket, refreshed by the 20 s heartbeat and expiring after 45 s, so dead sockets never stay "online" (ADR-0035). Clients keep the socket only while the room is on screen and the app is in the foreground. |
+| Play | `apps/games/live.py`: countdown → question → reveal → leaderboard → … → finished, each phase ending at a stored deadline. Every request and socket calls `advance_due`; each socket also wakes up at the next deadline — no scheduler process (ADR-0034). Bursts of changes are merged into fewer state syncs per socket. |
+| Commands | Start, answer, next (host, ends the reveal/leaderboard early) and leave are REST calls (status codes, idempotency, same error envelope); the socket carries state, presence and the heartbeat. |
+| Host | Usually a playing phone; or a shared screen (web `/host`, `plays=false`) that runs the game without playing. A host who disconnects doesn't stop the game (ADR-0036). |
+| Clients | Mobile: `src/lib/realtime/game-socket.ts`, `src/hooks/use-live-game.ts`, `src/screens/play/live-room.tsx` (lobby), `live-question.tsx`, `live-standings.tsx`, join/host modals. Web: `/join` and `/room/[id]` (players; token per tab in `sessionStorage`), `/host` + the host screen (`host-screen.tsx`); countdowns on an estimated server clock. |
 
 ## Mobile (`apps/mobile/`)
 
@@ -172,9 +174,12 @@ Full endpoint reference: [api.md](api.md).
   The cookie / BFF strategy for authenticated web sessions is decided in Phase 1.
 - `/reset-password` completes password resets from the emailed link (Phase 1).
 - `/join` (optional `?code=`) and `/room/[id]` let a browser tab take a seat in a live room
-  (Phase 4); the player token lives in that tab's `sessionStorage`, so each tab is a separate
-  player and a closed tab leaves no credential behind.
-- Planned: large-screen host mode (Phase 14), SEO quiz pages (Phase 13).
+  and play it (Phases 4–5); the player token lives in that tab's `sessionStorage`, so each tab
+  is a separate player and a closed tab leaves no credential behind.
+- `/host` (Phase 5): pick a live-playable quiz and run the room on this screen — big code and
+  join address, players, the question for everyone, reveal, leaderboard, final standings;
+  Space/Enter/Esc shortcuts. Polished large-screen design: Phase 14.
+- Planned: SEO quiz pages (Phase 13).
 
 ## Backend URL discovery
 

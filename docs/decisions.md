@@ -405,3 +405,63 @@ behind. The room page is `noindex`.
 
 **Consequences.** Anyone can test or play from a laptop without installing the app; a browser
 seat cannot move to another tab or device (joining again takes a new seat).
+
+## ADR-0034 — Live play: deadlines in the database, sockets as the timer
+
+**Context (Phase 5).** Questions must start, end and move on at the same moment for everyone,
+also when the host disappears, without trusting device clocks and without adding a scheduler
+process (Celery/cron) to the modular monolith. The planned per-event registry
+(`question.started`, `answer.locked`, `question.ended`, `results.ready`,
+`leaderboard.updated`, `game.finished`) would need each event filtered per player.
+
+**Decision.** Every phase of a live room has a deadline stored with the session
+(`phase_ends_at`) or its question (`ends_at` + 750 ms answer grace). `live.advance_due`
+performs whatever is due under the row lock; every request and every authenticating socket
+calls it first. Each connected consumer schedules a wake-up just after the next deadline and
+calls it too — the first one moves the room on, the others find nothing due. Phases: countdown
+3 s, question (its time limit, starting when opened), reveal 6 s, leaderboard 5 s; the last
+reveal finishes the game. The host may end a reveal or leaderboard early (`next {after,
+phase}`, idempotent). Answers stay on REST; a question ends once every connected player has
+answered. All of it reaches clients as `game.state_sync` (ADR-0031): each socket builds its own
+player's view; bursts of changes are merged per socket. The separate events above are
+superseded.
+
+**Consequences.** One process type, no lost or duplicated transitions (the database decides),
+correct after restarts (deadlines survive; sockets reconnect and catch up). A room with nobody
+connected doesn't move until someone returns — then each phase starts from that moment.
+Up to ~20 players × one state read per change is cheap at this size; if rooms grow much
+larger, add small delta events for the answered count.
+
+## ADR-0035 — Presence by heartbeat, one row per socket
+
+**Context.** The Phase 4 counter of open sockets per player stayed "online" when the server
+process stopped without running disconnect handlers (e.g. `runserver` reloading) — and live
+play now uses presence to decide when everyone has answered.
+
+**Decision.** `GameConnection` holds one row per authenticated socket with `last_seen_at`,
+refreshed by each `game.ping` (clients: every 20 s, and the web client once right after
+connecting). A player is online while a row is fresher than 45 s. Closing a socket deletes its
+row; any heartbeat in the room deletes expired rows and announces the change; a socket whose
+row expired re-creates it with its next ping.
+
+**Consequences.** Presence heals itself after crashes and restarts within ~45 s while anyone
+in the room is connected. A client must miss two heartbeats to count as gone; a phone that
+backgrounds the app closes its socket and is offline at once.
+
+## ADR-0036 — The host: playing phone or shared screen; the game never waits for them
+
+**Context.** The master plan asks for a defined host-disconnect behaviour (reconnect window,
+then transfer or a clean end — the simplest reliable option first) and for a host web screen
+in the Phase 5 test (host web + phones).
+
+**Decision.** Hosting takes `plays` (default true). A phone host plays like everyone else. The
+web `/host` page hosts with `plays=false`: a shared screen that runs the room, is not listed
+among players, never answers and gets no personal result. Because the room moves on by its
+deadlines (ADR-0034), a host who disconnects mid-game stops nothing; they can come back with
+their token at any time. Only *leaving* (Close room) ends the room for everyone. In the lobby
+the room waits for an offline host (players see a notice and may leave); a lobby is closed
+after 12 hours.
+
+**Consequences.** No host transfer or grace timer is needed for a game to finish. A host who
+vanishes in the lobby keeps the room open until the players leave or it expires — acceptable
+for now; transfer can be added when hosts have more powers than starting and skipping.
