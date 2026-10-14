@@ -1011,8 +1011,66 @@ C = second phone or browser window). Do the Phase 5 tests (MT-GAME-…) in the s
 | Overall | DEFERRED — the product owner continued again without testing ("devam et", 2026-10-14; the server shows no games played since the Phase 5 report). Phases 5, 6 and 7 are now to be tested in one session; their branches stay unmerged until then |
 | Open issues | All MT-GAME and MT-TOO tests NOT RUN |
 
+---
+
+## Phase 7 — Would You Rather (run together with Phases 5 and 6)
+
+The same voting framework as This or That with different content: long dilemmas, two short
+answers, 15 s per question. Same devices and servers as Phase 5.
+
+### MT-WOR-001 — Question and two choices
+
+| Field | Value |
+| --- | --- |
+| Preconditions | A hosts **Would You Rather: Party Edition** on the host page; B and C joined; start |
+| Steps | Read the first question on every device |
+| Expected result | The long dilemma is shown in full (a little smaller than other questions) on A, B and C at the same moment; B and C show two cards (*Travel forever* — *or* — *Settle in my dream country*) and a 15-second bar; A shows both choices large and *0 of 2 voted* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-WOR-002 — Synchronized answer
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Question open |
+| Steps | Vote on B, then on C a few seconds later |
+| Expected result | The count rises on all screens; the question ends on every device at the same moment as soon as C has voted |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-WOR-003 — Vote distribution and result
+
+| Field | Value |
+| --- | --- |
+| Preconditions | MT-WOR-002; then a question where B and C choose the same |
+| Steps | Look at the reveals |
+| Expected result | Different votes: 50% / 50%, each side with its voter's avatar, *Split right down the middle!*. Same vote: 100% / 0%, *The room would rather: …* above *You're with the majority 👍*; A shows *The room would rather: …* large |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+### MT-WOR-004 — To the end
+
+| Field | Value |
+| --- | --- |
+| Preconditions | Play all 10 questions |
+| Steps | Look at the end |
+| Expected result | **Group results** as in MT-TOO-006; no leaderboard at any point; the Games tab (signed in) shows *Voted with friends · 10 questions* |
+| Actual result | |
+| Pass/Fail | NOT RUN |
+| Notes | |
+
+## Phase 7 result
+
+| Field | Value |
+| --- | --- |
+| Tested by / date | |
+| Overall | NOT RUN |
+| Open issues | Phases 5 and 6 (deferred) run in the same session |
+
 ## Planned test IDs (later phases)
 
-MT-WOR-001 Would You Rather ·
 MT-MOST-001 Most Likely To · MT-WKM-001 Who Knows Me Better · MT-COUPLE-001 Couple Match ·
 MT-CREATE-001 Create quiz · MT-DISCOVER-001 Discover public quiz

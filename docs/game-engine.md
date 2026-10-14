@@ -154,7 +154,7 @@ comes from two enums, and each mode's content rules live in `MODE_RULES`:
 | `classic_quiz` | `multiple_choice` (2–4), `true_false` (2) | exactly one correct | yes | yes (P5) | 1 | 20 s / 1000 |
 | `true_false` | `true_false` (2) | exactly one correct | yes | yes (P5) | 1 | 15 s / 1000 |
 | `this_or_that` | `this_or_that` (2) | opinion (no correct option) | no | yes (P6) | 2 | 10 s / 0 |
-| `would_you_rather` | `would_you_rather` (2) | opinion | no | P7 | 2 | 15 s / 0 |
+| `would_you_rather` | `would_you_rather` (2) | opinion | no | yes (P7) | 2 | 15 s / 0 |
 | `most_likely_to` | `most_likely_to` (0 — players are the options at runtime) | opinion | no | P8 | 3 | 15 s / 0 |
 | `who_knows_me` | `multiple_choice` (2–4) | the target player's answer, chosen at runtime | no | P9 | 2 | 20 s / 1000 |
 | `couple_match` | `multiple_choice` (2–4) | the partner's answer, chosen at runtime | no | P10 | 2 | 20 s / 0 |
@@ -185,7 +185,7 @@ class ModeEngine(Protocol):
 | Engine | Modes | Notes |
 | --- | --- | --- |
 | `ClassicQuizEngine` | classic quiz, true/false | one correct option, speed-weighted points |
-| `OpinionEngine` | This or That (Phase 6; Would You Rather in Phase 7) | any option counts, 0 points, no correct option |
+| `OpinionEngine` | This or That (Phase 6), Would You Rather (Phase 7) | any option counts, 0 points, no correct option |
 
 The original sketch, kept for the modes still to come:
 
@@ -217,7 +217,7 @@ Modes are registered in a single registry keyed by an enum — no free-form stri
 The frontend renders by `scored`, `mode` and `question.type` received from the backend; it
 contains no scoring rules.
 
-## Opinion games (This or That — implemented in Phase 6)
+## Opinion games (This or That — Phase 6, Would You Rather — Phase 7)
 
 - Same room cycle without the leaderboard: countdown → question (10 s) → reveal (6 s) → next
   question … → finished. The host may end a reveal early.
@@ -231,6 +231,9 @@ contains no scoring rules.
   who agreed most often (share, then count); `my_results` — votes cast, times with the
   majority, best match. Completed games count as plays and appear in the history
   (`scored: false`).
+- Would You Rather differs only in content: a long dilemma with two short answers and 15 s per
+  question. Clients show long questions a size smaller and lead the reveal with the room's
+  choice in the mode's words (*The room would rather: Fly* / *The room picked: Pizza*).
 
 ## Scoring (classic quiz — implemented in Phase 3)
 

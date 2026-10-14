@@ -3,9 +3,9 @@
 A worldwide social quiz and party-game platform: quiz night, party games, friend quizzes and
 couple games in one place. Create a room, share a 6-digit code, play together.
 
-> **Status: Phase 6 — This or That** (group voting with the split, who chose what and group
-> results) on top of Phase 5 (classic live quiz on phones, browsers and a shared host screen).
-> Both wait for one combined manual gate. Phases 0–4 accepted.
+> **Status: Phase 7 — Would You Rather** on the voting framework of Phase 6 (This or That), on
+> top of Phase 5 (classic live quiz on phones, browsers and a shared host screen). Phases 5–7
+> wait for one combined manual gate. Phases 0–4 accepted.
 > The product specification is [`docs/master-plan.md`](docs/master-plan.md); phases are
 > completed one at a time and each ends at a manual test gate
 > ([`docs/manual-test-checklist.md`](docs/manual-test-checklist.md)).

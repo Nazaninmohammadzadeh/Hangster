@@ -163,7 +163,8 @@ state for the caller; everyone else gets it over the socket.
 | `leaderboard` | `standings [{ id, nickname, avatar, score, delta, rank }]` (`delta`: points of the last question; equal scores share a rank), `phase_ends_at` (5 s) |
 | `finished` | `standings`, `summary` (own answers; null for a screen host); the socket then closes with 4410 |
 
-`scored` (top level) is `false` for opinion modes (This or That, Phase 6). They differ as follows:
+`scored` (top level) is `false` for opinion modes (This or That, Phase 6; Would You Rather,
+Phase 7). They differ as follows:
 
 | State | Opinion modes (`scored: false`) |
 | --- | --- |

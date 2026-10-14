@@ -47,7 +47,24 @@ when both pass (master plan §69). Manual tests live in
   behaviour is covered by manual tests.
 - Every page is checked on desktop and a mobile viewport (no horizontal overflow).
 
-## Current results (Phase 6, 2026-10-11)
+## Current results (Phase 7, 2026-10-14)
+
+| Suite                         | Result                       |
+| ----------------------------- | ---------------------------- |
+| Backend pytest                | 297 passed (Phase 6: 290) — every opinion-game test now runs for This or That and Would You Rather; the live quiz filter includes Would You Rather and still excludes Most Likely To |
+| Backend Ruff lint / format    | clean / clean                |
+| Backend migrations check      | no missing migrations        |
+| Mobile Jest                   | 161 passed (29 suites; Phase 6: 160) — new: Would You Rather on the same screens with *The room would rather: …* and a long question; *The room picked: …* for This or That |
+| Mobile ESLint / Prettier / tsc | clean / clean / clean       |
+| Mobile `expo export -p android` | bundle built (Hermes, 4.2 MB) |
+| Web ESLint / tsc / Playwright | clean / clean / 44 passed (Phase 6: 42) — new: Would You Rather in its own words, the room's choice line |
+
+Also verified against the real running stack: *Would You Rather: Party Edition* hosted on the web
+host screen with two scripted players — the long dilemma in full, a 50% / 50% split with both
+voters (no "would rather" line on a tie, as intended), *Next question* without a leaderboard,
+the next question with its 15-second bar and *0 of 2 voted*.
+
+### Phase 6 results (2026-10-11)
 
 | Suite                         | Result                       |
 | ----------------------------- | ---------------------------- |
