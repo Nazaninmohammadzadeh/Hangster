@@ -77,11 +77,13 @@ export function VoteBar({ percent, lead }: { percent: number; lead: boolean }) {
 
 /** How the room split: the share of each choice, who chose it, and where you stand. */
 export function VoteSplit({
+  mode,
   options,
   reveal,
   selected,
   large = false,
 }: {
+  mode: string;
   options: GameOption[];
   reveal: Reveal;
   /** This player's vote; undefined on the shared screen (no personal line). */
@@ -89,6 +91,11 @@ export function VoteSplit({
   large?: boolean;
 }) {
   const t = useTranslations('vote');
+  const winner = options.find((option) => option.id === reveal.majority_option);
+  // The room's choice, in the mode's own words ("The room would rather: Fly").
+  const lead = winner
+    ? t(mode === 'would_you_rather' ? 'leadWouldYouRather' : 'leadPicked', { option: winner.text })
+    : null;
   const message =
     selected === undefined
       ? null
@@ -102,6 +109,11 @@ export function VoteSplit({
 
   return (
     <div className="flex flex-col gap-3">
+      {lead ? (
+        <p className={`text-center font-extrabold ${large ? 'text-3xl' : 'text-muted text-sm'}`}>
+          {lead}
+        </p>
+      ) : null}
       {message ? (
         <p role="status" className="text-center text-2xl font-extrabold">
           {message}

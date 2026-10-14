@@ -5,7 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
-import { Distribution, LETTERS, MoveOn, Standings, TimerBar } from '@/components/live-play';
+import {
+  Distribution,
+  LETTERS,
+  LONG_QUESTION,
+  MoveOn,
+  Standings,
+  TimerBar,
+} from '@/components/live-play';
 import { ChoiceBoard, GroupResultsView, VoteSplit } from '@/components/live-vote';
 import type { SocketStatus } from '@/lib/game-socket';
 import { gamesApi, roomTokens, type RoomState, type SkippablePhase } from '@/lib/games';
@@ -282,7 +289,8 @@ function Question({ state, token, onState }: Omit<Props, 'status'>) {
       <p className="text-muted text-center text-xl font-bold">
         {tLive('questionOf', { number: question.number, count: state.question_count })}
       </p>
-      <h2 className="text-center text-5xl leading-tight font-extrabold text-balance">
+      <h2
+        className={`text-center leading-tight font-extrabold text-balance ${question.text.length > LONG_QUESTION ? 'text-4xl' : 'text-5xl'}`}>
         {question.text}
       </h2>
       {isOpen ? (
@@ -295,7 +303,7 @@ function Question({ state, token, onState }: Omit<Props, 'status'>) {
           {state.scored ? (
             <Distribution question={question} reveal={reveal} large />
           ) : (
-            <VoteSplit options={question.options} reveal={reveal} large />
+            <VoteSplit mode={state.mode} options={question.options} reveal={reveal} large />
           )}
           {reveal.explanation ? (
             <p className="text-muted text-center text-xl">{reveal.explanation}</p>

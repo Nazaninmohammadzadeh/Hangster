@@ -17,6 +17,8 @@ import {
 import { useCountdown } from '@/lib/use-countdown';
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+/** Characters after which a question is shown smaller (dilemmas are long). */
+export const LONG_QUESTION = 90;
 const MEDALS = ['🥇', '🥈', '🥉'];
 /** "The game moved on" errors: the server's current state answers them. */
 const STALE_CODES = new Set(['too_late', 'already_answered', 'not_current_question', 'game_over']);
@@ -79,7 +81,10 @@ export function PlayerQuestion({ state, token, onState }: Props) {
   return (
     <div className="flex flex-col gap-5">
       {isOpen ? <TimerBar remaining={remaining} limit={question.time_limit_seconds} /> : null}
-      <h2 className="text-2xl font-extrabold text-balance">{question.text}</h2>
+      <h2
+        className={`font-extrabold text-balance ${question.text.length > LONG_QUESTION ? 'text-xl' : 'text-2xl'}`}>
+        {question.text}
+      </h2>
       {!state.scored && !reveal ? (
         <ChoiceCards
           options={question.options}
@@ -168,7 +173,12 @@ export function PlayerQuestion({ state, token, onState }: Props) {
         </>
       ) : null}
       {reveal && !state.scored ? (
-        <VoteSplit options={question.options} reveal={reveal} selected={question.selected_option} />
+        <VoteSplit
+          mode={state.mode}
+          options={question.options}
+          reveal={reveal}
+          selected={question.selected_option}
+        />
       ) : null}
       {reveal ? <MoveOn state={state} token={token} onState={onState} /> : null}
     </div>

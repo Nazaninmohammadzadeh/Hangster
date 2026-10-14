@@ -42,6 +42,7 @@ export function roomState(overrides: Record<string, unknown> = {}): StateFixture
   return {
     id: GAME_ID,
     kind: 'live',
+    mode: 'classic_quiz',
     scored: true,
     state: 'lobby',
     seq: 3,

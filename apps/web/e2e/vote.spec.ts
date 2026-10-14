@@ -92,6 +92,7 @@ test.describe('This or That in the browser', () => {
 
     push(voteRevealState('c2'));
     await expect(page.getByText("You're in the minority 🦄")).toBeVisible();
+    await expect(page.getByText('The room picked: Pizza')).toBeVisible();
     await expect(page.getByLabel('Pizza: 67%, 2 votes')).toBeVisible();
     await expect(page.getByLabel('Burger: 33%, 1 vote')).toBeVisible();
     await expect(page.getByLabel('Naz, Ali')).toBeVisible();
@@ -149,5 +150,23 @@ test.describe('This or That in the browser', () => {
     await expect(page.getByText('The group was most divided on')).toBeVisible();
     await expect(page.getByText('Coffee 67% · Tea 33%')).toBeVisible();
     await expect(page.getByText('With the majority', { exact: false })).toHaveCount(0);
+  });
+
+  test('Would You Rather uses the same screens in its own words', async ({ page }) => {
+    const reveal = voteRevealState('c1');
+    await mockRoomSocket(page, 'tab-token', () => ({
+      ...reveal,
+      mode: 'would_you_rather',
+      question: {
+        ...reveal.question!,
+        type: 'would_you_rather',
+        text: 'Would you rather travel the world but never stay anywhere for more than a month, or live in your dream country?',
+      },
+    }));
+    await page.goto(`/room/${GAME_ID}`);
+
+    await expect(page.getByText('The room would rather: Pizza')).toBeVisible();
+    await expect(page.getByText("You're with the majority 👍")).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Would you rather travel/ })).toBeVisible();
   });
 });

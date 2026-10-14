@@ -29,6 +29,8 @@ import { TimerBar } from './timer-bar';
 /** "The game moved on" errors: the server's current state answers them. */
 const STALE_CODES = new Set(['too_late', 'already_answered', 'not_current_question', 'game_over']);
 const isStale = (error: unknown) => error instanceof ApiError && STALE_CODES.has(error.code);
+/** Characters after which a question is shown smaller. */
+const LONG_QUESTION = 90;
 
 type LiveQuestionProps = {
   game: GameState;
@@ -100,7 +102,10 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
       {isOpen ? (
         <TimerBar remainingMs={remaining} timeLimitSeconds={question.time_limit_seconds} />
       ) : null}
-      <ThemedText type="title" accessibilityRole="header">
+      {/* Dilemmas (Would You Rather) are long: a smaller size keeps the choices in view. */}
+      <ThemedText
+        type={question.text.length > LONG_QUESTION ? 'subtitle' : 'title'}
+        accessibilityRole="header">
         {question.text}
       </ThemedText>
       {game.scored ? (
@@ -151,6 +156,7 @@ export function LiveQuestion({ game, question, credential }: LiveQuestionProps) 
       ) : null}
       {reveal && !game.scored ? (
         <VoteSplit
+          mode={game.mode}
           options={question.options}
           reveal={reveal}
           selected={game.me.plays ? question.selected_option : null}

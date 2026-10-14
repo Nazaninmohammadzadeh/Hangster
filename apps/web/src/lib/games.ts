@@ -93,6 +93,7 @@ export type SkippablePhase = 'question_ended' | 'leaderboard';
 export type RoomState = {
   id: string;
   kind: 'solo' | 'live';
+  mode: string;
   /** False for opinion games: no points, no leaderboard, group results at the end. */
   scored: boolean;
   state: string;

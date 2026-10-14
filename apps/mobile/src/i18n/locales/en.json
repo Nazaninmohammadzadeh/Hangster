@@ -374,6 +374,8 @@
     "withMajorityCount": "With the majority on {{count}} of {{total}} questions",
     "bestMatch": "Your best match: {{name}} ({{same}} of {{of}})",
     "allQuestions": "Every question",
-    "nextIn": "Next question in {{seconds}} s"
+    "nextIn": "Next question in {{seconds}} s",
+    "leadPicked": "The room picked: {{option}}",
+    "leadWouldYouRather": "The room would rather: {{option}}"
   }
 }

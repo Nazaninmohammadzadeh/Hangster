@@ -8,6 +8,7 @@ import { QuizCoverArt } from '@/components/quiz/quiz-cover-art';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { GameMode } from '@/lib/api/catalog';
 import type { GameOption, GameState, Reveal, Voter } from '@/lib/api/games';
 
 /** Strong ease-out: the bar arrives fast and settles (results appear, they don't crawl). */
@@ -68,16 +69,25 @@ export function ChoiceCards({ options, picked, locked, onPick }: ChoiceCardsProp
 
 /** How the room split: the share of each choice (animated in), its voters, majority or not. */
 export function VoteSplit({
+  mode,
   options,
   reveal,
   selected,
 }: {
+  mode: GameMode;
   options: GameOption[];
   reveal: Reveal;
   selected: string | null;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const winner = options.find((option) => option.id === reveal.majority_option);
+  // The room's choice, in the mode's own words ("The room would rather: Fly").
+  const lead = winner
+    ? t(mode === 'would_you_rather' ? 'vote.leadWouldYouRather' : 'vote.leadPicked', {
+        option: winner.text,
+      })
+    : null;
   const message =
     selected === null
       ? t('vote.noVote')
@@ -89,6 +99,11 @@ export function VoteSplit({
 
   return (
     <View style={styles.block}>
+      {lead ? (
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.center}>
+          {lead}
+        </ThemedText>
+      ) : null}
       <ThemedText
         type="subtitle"
         accessibilityRole="alert"

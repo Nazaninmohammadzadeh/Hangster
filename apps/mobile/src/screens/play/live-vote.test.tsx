@@ -70,6 +70,7 @@ describe('This or That', () => {
     await renderWithQuery(<PlayScreen id="room1" />);
 
     expect(await screen.findByText("You're with the majority 👍")).toBeOnTheScreen();
+    expect(screen.getByText('The room picked: Pizza')).toBeOnTheScreen();
     expect(screen.getByLabelText('Pizza: 67%, 2 votes')).toBeOnTheScreen();
     expect(screen.getByLabelText('Burger: 33%, 1 vote')).toBeOnTheScreen();
     expect(screen.getByLabelText(`${HOST.nickname}, ${GUEST.nickname}`)).toBeOnTheScreen();
@@ -77,6 +78,24 @@ describe('This or That', () => {
     // No leaderboard in between: the host goes straight to the next question.
     expect(screen.getByText(/^Next question in [56] s$/)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Next question' })).toBeOnTheScreen();
+  });
+
+  it('plays Would You Rather on the same screens, in its own words', async () => {
+    const reveal = voteReveal('c2');
+    api.state.mockResolvedValue({
+      ...reveal,
+      mode: 'would_you_rather',
+      question: {
+        ...reveal.question!,
+        type: 'would_you_rather',
+        text: 'Would you rather travel the world but never stay anywhere for more than a month, or live in your dream country?',
+      },
+    });
+    await renderWithQuery(<PlayScreen id="room1" />);
+
+    expect(await screen.findByText('The room would rather: Pizza')).toBeOnTheScreen();
+    expect(screen.getByText("You're in the minority 🦄")).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: /^Would you rather travel/ })).toBeOnTheScreen();
   });
 
   it.each([
