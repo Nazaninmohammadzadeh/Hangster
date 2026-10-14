@@ -106,6 +106,7 @@ MODE_RULES: dict[str, ModeRules] = {
         social=True,
         solo_playable=False,
         min_players=2,
+        live_playable=True,
         default_time_limit=15,
         default_points=0,
     ),

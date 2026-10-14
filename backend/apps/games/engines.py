@@ -5,7 +5,8 @@ The lifecycle, timing and persistence are shared (services.py, live.py). An
 engine only decides what players see while a question is open, whether an answer
 is valid and correct, how many points it earns and what is revealed afterwards.
 The classic engine serves classic quizzes and true/false; the opinion engine
-serves This or That (Phase 6). Further social modes add theirs in their phases.
+serves This or That (Phase 6) and Would You Rather (Phase 7). Further social modes
+add theirs in their phases.
 """
 
 from typing import Any, Protocol
@@ -97,8 +98,9 @@ class ClassicQuizEngine:
 
 class OpinionEngine:
     """
-    Votes without a right answer (This or That): any option counts, nobody scores. After
-    each question everyone sees how the room split and who chose what.
+    Votes without a right answer (This or That, Would You Rather): any option counts,
+    nobody scores. After each question everyone sees how the room split and who chose what.
+    The modes differ in their content (short pairs vs. dilemmas), not in their rules.
     """
 
     scored = False
@@ -122,6 +124,7 @@ ENGINES: dict[str, ModeEngine] = {
     GameMode.CLASSIC_QUIZ: ClassicQuizEngine(),
     GameMode.TRUE_FALSE: ClassicQuizEngine(),
     GameMode.THIS_OR_THAT: OpinionEngine(),
+    GameMode.WOULD_YOU_RATHER: OpinionEngine(),
 }
 
 

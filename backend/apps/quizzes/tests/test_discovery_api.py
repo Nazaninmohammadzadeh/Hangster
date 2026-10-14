@@ -217,11 +217,12 @@ def test_filters_by_category_mode_and_language(api_client):
 def test_filters_quizzes_that_can_be_played_live(api_client):
     make_quiz(slug="classic")
     make_quiz(slug="facts", mode=GameMode.TRUE_FALSE)
-    make_quiz(slug="party", mode=GameMode.WOULD_YOU_RATHER)
+    make_quiz(slug="dilemmas", mode=GameMode.WOULD_YOU_RATHER)
+    make_quiz(slug="party", mode=GameMode.MOST_LIKELY_TO)  # its live engine: Phase 8
 
     response = api_client.get(QUIZZES_URL, {"live": "true"})
 
-    assert sorted(slugs(response.json()["results"])) == ["classic", "facts"]
+    assert sorted(slugs(response.json()["results"])) == ["classic", "dilemmas", "facts"]
 
 
 def test_orderings_are_deterministic(api_client):

@@ -1,4 +1,4 @@
-"""This or That in a live room: votes without right answers, the split, group results."""
+"""Opinion games live (This or That, Would You Rather): votes, the split, group results."""
 
 import pytest
 from rest_framework.test import APIClient
@@ -12,10 +12,10 @@ from apps.quizzes.tests.factories import make_quiz
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def food(db):
-    """Three questions, two options each, 10 s per question."""
-    quiz = make_quiz(slug="food-fight", mode=GameMode.THIS_OR_THAT, questions=3)
+@pytest.fixture(params=[GameMode.THIS_OR_THAT, GameMode.WOULD_YOU_RATHER])
+def food(request, db):
+    """Three questions, two options each, 10 s per question — for each opinion mode."""
+    quiz = make_quiz(slug="food-fight", mode=request.param, questions=3)
     quiz.questions.update(time_limit_seconds=10, points=0)
     return quiz
 
@@ -180,4 +180,4 @@ def test_history_marks_vote_games_as_unscored(user, session, food, clock):
 
     item = account.get("/api/games/history/").json()["results"][0]
 
-    assert (item["mode"], item["kind"], item["scored"]) == ("this_or_that", "live", False)
+    assert (item["mode"], item["kind"], item["scored"]) == (food.game_mode, "live", False)
