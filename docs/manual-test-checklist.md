@@ -1007,9 +1007,9 @@ C = second phone or browser window). Do the Phase 5 tests (MT-GAME-…) in the s
 
 | Field | Value |
 | --- | --- |
-| Tested by / date | |
-| Overall | NOT RUN |
-| Open issues | Phase 5 gate (deferred) runs in the same session |
+| Tested by / date | — (agent: automated suites and a real-stack game, 2026-10-11) |
+| Overall | DEFERRED — the product owner continued again without testing ("devam et", 2026-10-14; the server shows no games played since the Phase 5 report). Phases 5, 6 and 7 are now to be tested in one session; their branches stay unmerged until then |
+| Open issues | All MT-GAME and MT-TOO tests NOT RUN |
 
 ## Planned test IDs (later phases)
 
